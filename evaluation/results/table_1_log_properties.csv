@@ -1,0 +1,6 @@
+Log ID,Period (wks),Events,Event classes,Traces,Variants,LT_avg,LT_std,LT_cv
+bpic_15_municipality_1.xes,251.6,52217,398,"(1199,)",1170,13.67,17.34,1.27
+bpic_15_municipality_2.xes,244.1,44354,410,"(832,)",828,22.93,24.06,1.05
+bpic_15_municipality_3.xes,269.9,59681,383,"(1409,)",1349,8.89,13.94,1.57
+bpic_15_municipality_4.xes,276.1,47293,356,"(1053,)",1049,16.7,15.45,0.93
+bpic_15_municipality_5.xes,275.2,59083,389,"(1156,)",1153,14.05,15.46,1.1

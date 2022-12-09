@@ -1,0 +1,351 @@
+import os
+import sys
+from pm4py.objects.log.importer.xes import importer as xes_importer
+import packages.configuration as config
+import packages.process_features as pf
+import pytz
+import pickle
+import pandas as pd
+import numpy as np
+import time
+import matplotlib.pyplot as plt
+from copy import deepcopy
+from pm4py.algo.filtering.log.end_activities import end_activities_filter
+from pm4py.algo.filtering.log.start_activities import start_activities_filter
+from pm4py.statistics.start_activities.common import get as start_activities_common
+from pm4py.statistics.end_activities.common import get as end_activities_common
+import itertools
+
+
+def calc_feature_combination_pairs(features, option: False):
+    feature_pairs = []
+    if option is True:
+        features.remove(config.KPI)
+        for i in range(len(features)):
+            scope_features = list(itertools.combinations(features, i + 1))
+            scope_features = [list(x) for x in scope_features]
+            scope_features = [x + [config.KPI] for x in scope_features]
+            feature_pairs.extend(scope_features)
+    else:
+        feature_pairs.append(features)
+
+    return feature_pairs
+
+
+def timing(log_main_tic):
+    log_main_toc = time.perf_counter()
+    log_run_time = log_main_toc - log_main_tic
+    print()
+    print(f"{config.FILE_NAME} completed in "
+          f"{log_run_time:0.1f} seconds, "
+          f"{log_run_time / 60:0.1f} minutes, "
+          f"{log_run_time / 60 / 60:0.1f} hours")
+    print('_' * 80)
+    print()
+    return None
+
+
+
+class ExecutionTiming:
+
+    def __init__(self):
+
+        self.main_tic = time.perf_counter()
+        self.main_tic_timestamp = time.localtime()
+
+    def report(self):
+        self.main_toc_timestamp = time.localtime()
+        self.main_toc = time.perf_counter()
+        self.run_time = self.main_toc - self.main_tic
+
+        print()
+        print()
+        print('-' * 80)
+        print("Successful program execution")
+        print(f"Program start: {time.asctime(self.main_tic_timestamp)}")
+        print(f"Program end: {time.asctime(self.main_toc_timestamp)}")
+        print(f"Program finished in {self.run_time:0.1f} seconds, {self.run_time / 60:0.1f} minutes,"
+              f"{self.run_time / 60 / 60:0.1f} hours")
+        print('-' * 80)
+        return None
+
+def load_data(log_path, log_name):
+    if config.INTERIM_CALC == 'on':
+        try:
+            n = len(config.RESILIENCE_SCENARIO)
+            code = '_'
+            for key, values in config.RESILIENCE_SCENARIO.items():
+                code += key + '_' + str(values[1]) + '_'
+            code = code[:-1]
+            with open(f"{config.INTERIM_CALC_DIR}/log_object_{config.FILE_NAME}_{config.WINDOW}_var_{n}_{code}.pkl",
+                      'rb') as handle:
+                log_object = pickle.load(handle)
+            print("Interim data for the log object is used")
+        except:
+            event_log = load_log(log_path, log_name)
+            log_object = compute_log_object_metrics(event_log)
+    else:
+        event_log = load_log(log_path, log_name)
+        log_object = compute_log_object_metrics(event_log)
+
+    # Print calculated variables
+    n_initial = len(log_object.metrics.metric_name_initial)
+    n_calc = len(log_object.metrics.metric_name)
+    print(f"{n_initial} system-level features initially set: {log_object.metrics.metric_name_initial}")
+    print(f"{n_calc} system-level features calculated: {log_object.metrics.metric_name}")
+
+    # save log object as a global variable
+    config.LOG_OBJECT = log_object
+    # transform the data to a dataframe
+    data_initial = log_object.metrics.to_dataframe()
+
+    return data_initial
+
+
+def select_case_start_activity(log, decreasing_factor=0):
+    start_activities = start_activities_filter.get_start_activities(log)
+    sa_list = start_activities_common.get_sorted_start_activities_list(start_activities)
+    if decreasing_factor > 0:
+        print(f"All start activities: {len(start_activities)}, {start_activities}")
+        sa_threshold = start_activities_common.get_start_activities_threshold(sa_list, decreasing_factor)
+        sa_list_focus = []
+        for sa, sa_frequency in sa_list:
+            if sa_frequency >= sa_threshold:
+                sa_list_focus.append(sa)
+        print(f"Selected start activities: {len(sa_list_focus)}, {sa_list_focus}")
+    else:
+        print(f"All start activities are in scope")
+        sa_list_focus = [case[0] for case in sa_list]
+    return sa_list_focus
+
+
+def select_case_end_activity(log, decreasing_factor=0):
+    end_activities = end_activities_filter.get_end_activities(log)
+    ea_list = end_activities_common.get_sorted_end_activities_list(end_activities)
+    if decreasing_factor > 0:
+        print(f"All end activities: {len(end_activities)}, {end_activities}")
+        ea_threshold = start_activities_common.get_start_activities_threshold(ea_list, decreasing_factor)
+        ea_list_focus = []
+        for sa, sa_frequency in ea_list:
+            if sa_frequency >= ea_threshold:
+                ea_list_focus.append(sa)
+        print(f"Selected end activities: {len(ea_list_focus)}, {ea_list_focus}")
+    else:
+        print(f"All end activities are in scope")
+        ea_list_focus = [case[0] for case in ea_list]
+
+    return ea_list_focus
+
+
+def wucd_detection_phase(data, q_level: float = config.PERCENTILE):
+    # select active cases without zeros
+
+    try:
+        wucd_act_c = config.LOG_OBJECT.metrics.act_c
+    except:
+        wucd_act_c = config.LOG_OBJECT.metrics.wucd_act_c
+
+    data_without_zeros = wucd_act_c[wucd_act_c.act_c >= 2]
+
+    # warm-up detection based on active cases
+    cut_value = np.quantile(data_without_zeros, q_level)
+    in_scope_windows = [idx for idx, val in enumerate(wucd_act_c.act_c) if val > cut_value]
+    warm_up_cut_window = in_scope_windows[0]
+    # cool-down detection based on active cases
+    cool_down_cut_window = in_scope_windows[-1]
+    # Print WUCD step evaluation statement
+    new_len = len(data[warm_up_cut_window:cool_down_cut_window])
+    print(f"Warm up and cool-down detection step: removed {len(data) - new_len} from {len(data)} "
+          f"(wu: {warm_up_cut_window}, cd: {len(data) - cool_down_cut_window}). "
+          f"Setting: cut-off {q_level}, windowing {config.WINDOW}")
+    print()
+    result = data[warm_up_cut_window:cool_down_cut_window]
+
+    return result
+
+
+def data_clean_up(data_initial):
+    # drop columns with np.nan values for all rows
+    data = data_initial.dropna(axis=1, how='all')
+
+    # Drop first rows with np.nan until the first with non-nan
+    data = data[data.notnull().all(axis=1).argmax():]
+
+    # remove columns with constant values
+    data = data.loc[:, (data != data.iloc[0]).any()]
+
+    return data
+
+
+def get_all_case_and_event_attributes(list_of_event_logs):
+    output = {}
+    for log_name, log_path in list_of_event_logs.items():
+        event_log = load_log(log_path, log_name)
+        case_attr, event_attr = get_attributes_values(event_log)
+        output.update({log_name: {'case_attr': case_attr, 'event_attr': event_attr}})
+
+    df = pd.DataFrame(output)
+    df.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/all_attributes_names.csv', index=True)
+
+    return output
+
+
+def extract_relevant_case_level_attr(log):
+    # Find case_level attributes that are relevant for all traces
+    case_attr_scope_all = []
+    for trace in log:
+        case_attr_scope_all.append(set(trace.attributes.keys()))
+    case_attr_scope = case_attr_scope_all[0].intersection(*case_attr_scope_all)
+
+    # get relevant case-level attribute names and their values as a dictionary
+    case_attr = {}
+    for trace in log:
+        for key, value in trace.attributes.items():
+            if key in case_attr_scope and \
+                    key != 'concept:name' and \
+                    key != 'variant' and \
+                    key != 'variant-index' and \
+                    key != 'creator':
+                if key in case_attr.keys():
+                    case_attr[key].add(value)
+                else:
+                    case_attr[key] = {value}
+
+    # Adjustment of the case-level attribute keys (removing)
+    case_attr_dict = deepcopy(case_attr)
+    for key in case_attr.keys():
+        # remove case attributes that have in total only one instance or the size of the instances equals the log length
+        if len(case_attr_dict[key]) == len(log) or len(case_attr_dict[key]) == 1:
+            del case_attr_dict[key]
+            break
+        if not all([isinstance(item, str) for item in list(case_attr_dict[key])]):
+            del case_attr_dict[key]
+            break
+        for item in list(case_attr_dict[key]):
+            if not isinstance(item, str) or item.isnumeric():
+                del case_attr_dict[key]
+                break
+
+    if not case_attr_dict:
+        print("Done: no relevant case-level attributes detected")
+
+    return case_attr_dict
+
+
+def get_attributes_values(log, option: str = 'len'):
+    all_case_attr, all_event_attr = case_and_event_attributes_names(log)
+    all_case_attr_dict = {}
+    all_event_attr_dict = {}
+
+    for trace in log:
+        for c_attr in all_case_attr:
+            if c_attr in all_case_attr_dict:
+                all_case_attr_dict[c_attr].append(trace.attributes[c_attr])
+            else:
+                all_case_attr_dict[c_attr] = [trace.attributes[c_attr]]
+
+        for event in trace:
+            for attr in all_event_attr:
+                if attr in all_event_attr_dict:
+                    all_event_attr_dict[attr].append(event[attr])
+                else:
+                    all_event_attr_dict[attr] = [event[attr]]
+
+    if option == 'set':
+        for key, value in all_case_attr_dict.items():
+            all_case_attr_dict[key] = set(value)
+        for key, value in all_event_attr_dict.items():
+            all_event_attr_dict[key] = set(value)
+    else:
+        for key, value in all_case_attr_dict.items():
+            all_case_attr_dict[key] = len(set(value))
+        for key, value in all_event_attr_dict.items():
+            all_event_attr_dict[key] = len(set(value))
+
+    return all_case_attr_dict, all_event_attr_dict
+
+
+def case_and_event_attributes_names(log):
+    all_case_attr = []
+    all_event_attr = []
+
+    for trace in log:
+        all_case_attr.append(set(trace.attributes.keys()))
+        for event in trace:
+            all_event_attr.append(set(event.keys()))
+
+    all_event_attr = all_event_attr[0].intersection(*all_event_attr)
+    all_case_attr = all_case_attr[0].intersection(*all_case_attr)
+
+    return all_case_attr, all_event_attr
+
+
+def df_autocorr(df, lag=1, axis=0):
+    """Compute full-sample column-wise autocorrelation for a DataFrame."""
+    return df.apply(lambda col: col.autocorr(lag), axis=axis)
+
+
+def max_lag_calc(data, limit: int = 10):
+    nobs = len(data)
+    max_lag = min(round(12 * (nobs / 100) ** (1 / 4)), int((nobs) / 3) - 1)
+    return max_lag
+
+
+def load_event_log_names():
+    list_of_files = {}
+    for dir_path, dir_names, filenames in os.walk(config.DEFAULT_INPUT_DIR):
+        for filename in filenames:
+            # if filename.endswith('.xes') or filename.endswith('.csv'):
+            if filename.endswith('.xes'):
+                list_of_files[filename] = os.sep.join([dir_path])
+
+    if not list_of_files:
+        print("The input directory is empty")
+        sys.exit()
+    return list_of_files
+
+
+def load_log(file_path, file_name):
+    if file_name.endswith('.xes'):
+        variant = xes_importer.Variants.ITERPARSE
+        parameters = {variant.value.Parameters.TIMESTAMP_SORT: True}
+        log_temp = xes_importer.apply(os.path.join(file_path, file_name), variant=variant, parameters=parameters)
+        log = timestamps_to_utc(log_temp)
+
+    else:
+        print("The import file is not in the xes-format")
+        sys.exit()
+    return log
+
+
+def compute_log_object_metrics(event_log):
+    log_object = pf.EventLogClass(event_log)
+    n = len(config.RESILIENCE_SCENARIO)
+    code = '_'
+    for key, values in config.RESILIENCE_SCENARIO.items():
+        code += key + '_' + str(values[1]) + '_'
+    code = code[:-1]
+    try:
+        with open(f"{config.INTERIM_CALC_DIR}/log_object_{config.FILE_NAME}_{config.WINDOW}_var_{n}_{code}.pkl",
+                  "wb") as handle:
+            pickle.dump(log_object, handle, protocol=pickle.HIGHEST_PROTOCOL)
+        print("Interim data for the log object is saved")
+    except:
+        print("Interim data for the log object could not be saved")
+
+    return log_object
+
+
+def timestamps_to_utc(log):
+    for trace in log:
+        for event in trace:
+            try:
+                event['time:timestamp'] = event['time:timestamp'].astimezone(pytz.utc)
+            except:
+                pass
+    return log
+
+
+def grouper(input_list, n=2):
+    for i in range(len(input_list) - (n - 1)):
+        yield input_list[i:i + n]
