@@ -7,7 +7,7 @@ import os
 # 0 - employs default approach settings specified in this file
 # 1 - employs settings from the first experiment
 # 2 - employs settings from the second experiment
-EXPERIMENT = 2
+EXPERIMENT = 0
 
 ###################################################################
 # RESILIENCE SCENARIO
