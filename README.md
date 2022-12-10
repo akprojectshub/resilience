@@ -6,12 +6,12 @@ written by <a href="mailto:alexander.kraus@uni-mannheim.de">Alexander Kraus</a><
 ## About
 This repository contains the prototype of the approach and details on the data collection, experiment configurations, 
 and raw results presented in (paper under review)
-*Alexander Kraus, Jana-Rebecca Rehse, Han van der Aa (2022). Assessing Business Process Resilience through Data-driven Quantification of Disruption Impact.<br>*
+*Alexander Kraus, Jana-Rebecca Rehse, Han van der Aa (2022). 'Assessing Business Process Resilience through Data-driven Quantification of Disruption Impact.'<br>*
 
 ## Setup and Usage
 
 ### Installation instructions
-The following steps provide instructions on how to install and run the approach:
+The following steps provide instructions on how to install and run the approach (check the 'configuration.py' file in the folder 'packages':
 1. Upgrade your python version to >= 3.9 or later (the project was built and tested with python 3.9)
 2. Create a virtual environment for the project (optional)
 3. Install the dependencies in 'requirements.txt' using pip command: <code> pip install -r requirements.txt </code>

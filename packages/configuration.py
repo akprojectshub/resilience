@@ -1,3 +1,5 @@
+# This file contains all model (hyper)parameters and configuration
+
 import os
 
 

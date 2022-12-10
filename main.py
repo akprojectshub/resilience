@@ -1,17 +1,15 @@
-# This main script employs main approach steps from the paper on the event logs stored in the "input" folder.
-# The evaluation are saved to the "output" folder.
-# The interim calculations are saved to the "interim" folder.
+# This main script employs approach steps on the event logs stored in the "input" folder.
 
 import sys
 import pandas as pd
 import numpy as np
 from statsmodels.tsa.api import VAR
 from tqdm import tqdm
-from packages import utilities as util, visualization as visual
-from packages import configuration as config, modeling as modeling
+from packages import utilities as util
+from packages import configuration as config, diagnostics as modeling
+
 
 def config_setup(experiment: int = 0):
-
     if experiment == 1:
         import evaluation.experiment_setups.experiment_1_setup as EXP_1
         config.FEATURES_P = EXP_1.FEATURES_P
@@ -38,11 +36,11 @@ def config_setup(experiment: int = 0):
     F_A = config.FEATURES_A
     config.RESILIENCE_SCENARIO = {**F_D, **F_A, **F_P}
 
-
     # TODO: check the case with several KPIs
     config.KPI = [i for i, v in config.RESILIENCE_SCENARIO.items() if v[-1] == 'kpi'][0]
 
     return None
+
 
 def experiment_2_most_common_case_type_selection(data_clean):
     feature_relevant = data_clean.columns.to_list()
@@ -55,17 +53,15 @@ def experiment_2_most_common_case_type_selection(data_clean):
 
     return feature_relevant
 
-def model_collection_generation(all_models, all_diagnostics):
 
+def model_collection_generation(all_models, all_diagnostics):
     print()
     print('_' * 80)
     print(f"Log in progress: '{log_name}, window: {window}")
 
-    # A.1 STEPs: DATA LOADING and TIME SERIES generation (or load existing interim calculations to save time)
+    # 1.1 STEP: DATA LOADING and TIME SERIES generation
     data_initial = util.load_data(log_path, log_name)
-    # visual.plot_time_series(data_initial, '1 Process features initial')
     data_clean = util.data_clean_up(data_initial)
-    # visual.plot_time_series(data_initial, '2 Process features after clean-up')
 
     # Select relevant data
     feature_relevant = experiment_2_most_common_case_type_selection(data_clean)
@@ -77,24 +73,23 @@ def model_collection_generation(all_models, all_diagnostics):
         end = config.TIMEFRAMING['end']
         data_clean = data_clean.loc[(data_clean.index >= start) & (data_clean.index <= end)]
 
+    # 1.2. STEP: WARM-UP AND COOL-DOWN PHASE DETECTION
     for percentile in config.PERCENTILES:
         config.PERCENTILE = percentile
-        # A.2. STEP: WARM-UP AND COOL-DOWN PHASE DETECTION
         data = util.wucd_detection_phase(data_clean, q_level=config.PERCENTILE)
-        #visual.plot_time_series(data, '3 Process features after wucd detection')
-
+        # TODO: data length condition
         if len(data) <= 4:
             print(f"Error {log_name}: the data length is too short: only {len(data)} periods")
             continue
 
-        # B STEP: STATISTICAL MODELING
+        # 2. STEP: STATISTICAL MODELING
+        # TODO: improve feature selection process
         features = list(data.columns)
-        scope_features = util.calc_feature_combination_pairs(features, option = False)
+        scope_features = util.calc_feature_combination_pairs(features, option=False)
         for columns in scope_features:
             data_temp = data[columns]
             for trend in config.TRENDS:
                 try:
-                    # Model fitting
                     model = VAR(data_temp)
                     model_fitted = model.fit(ic='aic', verbose=False, trend=trend)
                     diagnostics = modeling.model_diagnostics(model_fitted, trend, percentile, data_temp)
@@ -107,8 +102,8 @@ def model_collection_generation(all_models, all_diagnostics):
 
     return all_models, all_diagnostics
 
-def model_adequacy_check():
 
+def model_adequacy_check():
     # check model adequacy and accept or reject it
     for i, row in all_diagnostics.iterrows():
         if row['is_stable'] is True and row['test_whiteness'] == 'fail to reject H_0':
@@ -118,32 +113,24 @@ def model_adequacy_check():
 
     return None
 
+
 def optimal_model_selection():
-
-    #if config.EXPERIMENT == 1:
-
-
 
     all_diagnostics['optimal'] = 'no'
     metric_name = ', '.join(str(x) for x in list(config.RESILIENCE_SCENARIO.copy().keys()))
-
     scope = all_diagnostics[
         (all_diagnostics['model_accepted'] == 'yes') &
         (all_diagnostics['features_model_name'] == str(metric_name))]
     optimal_model_index = scope.groupby(['log_name']).aic.idxmin()
     all_diagnostics.loc[optimal_model_index.values, ['optimal']] = 'yes'
 
-    # if optimal_model_index:
-    #     all_diagnostics.loc[optimal_model_index.values, ['optimal']] = 'yes'
-    #     #other_indices = [x for x in  scope.index.values if x not in optimal_model_index.values]
-    # else:
-    #     print("Optimal model could not be selected for the initial combination of performance and disruption features")
-
     return None
 
-def irf_resilience_analysis(forecast_horizon: float = 0.5,  tol_deviation: float = 0.01):
+
+def irf_resilience_analysis(forecast_horizon: float = 0.5, tol_deviation: float = 0.01):
     data_with_resilience_results = pd.DataFrame()
     relevant_index = all_diagnostics[all_diagnostics.model_accepted == 'yes'].index
+    # TODO: make sure that for each KPI we check the IRA results
     for index in tqdm(relevant_index, leave=False, desc='Impulse-response analysis in progress'):
         model = all_models[index]
         horizon_max = int(round(model.nobs * forecast_horizon, 0))
@@ -194,30 +181,21 @@ def irf_resilience_analysis(forecast_horizon: float = 0.5,  tol_deviation: float
             data_row['setting_id'] = index
             data_with_resilience_results = pd.concat([data_with_resilience_results, data_row], axis=1)
 
-        #print(data_row)
-
-        # fig = irf_results.plot(response=config.KPI, figsize=(10, 10), plot_stderr=True)
-        # fig.savefig(f"{config.DEFAULT_OUTPUT_DIR}/{config.FILE_NAME}_irf_plot.pdf", format='pdf')
-        # if config.PLOTTING == 'on':
-        #     plt.show()
-        # else:
-        #     plt.close()
-
     return data_with_resilience_results.transpose()
 
 
 def save_results():
-
     if config.EXPERIMENT == 1:
         irf_results.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/experiment_1_resilience_raw.csv', index=False)
-        #all_diagnostics.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/experiment_1_resilience_diagnostics.csv', index=False)
+        # all_diagnostics.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/experiment_1_resilience_diagnostics.csv', index=False)
     elif config.EXPERIMENT == 2:
         irf_results.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/experiment_2_resilience_raw.csv', index=False)
-        #all_diagnostics.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/experiment_2_resilience_diagnostics.csv', index=False)
+        # all_diagnostics.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/experiment_2_resilience_diagnostics.csv', index=False)
     else:
         irf_results.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/results_resilience.csv', index=False)
-        #all_diagnostics.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/results_diagnostics.csv', index=False)
+        # all_diagnostics.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/results_diagnostics.csv', index=False)
     return None
+
 
 if __name__ == "__main__":
     # Timing: start

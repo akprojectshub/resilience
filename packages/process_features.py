@@ -1,3 +1,5 @@
+# This script calculates implemented process features stored in an EventLogClass object
+
 import pandas as pd
 from packages import utilities as util
 from pm4py.algo.filtering.log.attributes import attributes_filter
@@ -46,8 +48,6 @@ class EventLogClass:
             for feature_name, config in metrics.items():
                 if feature_name[:2] == 'cl':
                     self.compute_case_level_features(feature_name, config)
-
-
 
 
         def compute_standard_features(self, metrics):

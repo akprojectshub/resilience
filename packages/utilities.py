@@ -1,3 +1,5 @@
+# This script contains auxiliary and utility functions
+
 import os
 import sys
 from pm4py.objects.log.importer.xes import importer as xes_importer
@@ -8,7 +10,6 @@ import pickle
 import pandas as pd
 import numpy as np
 import time
-import matplotlib.pyplot as plt
 from copy import deepcopy
 from pm4py.algo.filtering.log.end_activities import end_activities_filter
 from pm4py.algo.filtering.log.start_activities import start_activities_filter
@@ -30,20 +31,6 @@ def calc_feature_combination_pairs(features, option: False):
         feature_pairs.append(features)
 
     return feature_pairs
-
-
-def timing(log_main_tic):
-    log_main_toc = time.perf_counter()
-    log_run_time = log_main_toc - log_main_tic
-    print()
-    print(f"{config.FILE_NAME} completed in "
-          f"{log_run_time:0.1f} seconds, "
-          f"{log_run_time / 60:0.1f} minutes, "
-          f"{log_run_time / 60 / 60:0.1f} hours")
-    print('_' * 80)
-    print()
-    return None
-
 
 
 class ExecutionTiming:
@@ -231,7 +218,6 @@ def extract_relevant_case_level_attr(log):
 
     return case_attr_dict
 
-
 def get_attributes_values(log, option: str = 'len'):
     all_case_attr, all_event_attr = case_and_event_attributes_names(log)
     all_case_attr_dict = {}
@@ -264,7 +250,6 @@ def get_attributes_values(log, option: str = 'len'):
 
     return all_case_attr_dict, all_event_attr_dict
 
-
 def case_and_event_attributes_names(log):
     all_case_attr = []
     all_event_attr = []
@@ -279,18 +264,6 @@ def case_and_event_attributes_names(log):
 
     return all_case_attr, all_event_attr
 
-
-def df_autocorr(df, lag=1, axis=0):
-    """Compute full-sample column-wise autocorrelation for a DataFrame."""
-    return df.apply(lambda col: col.autocorr(lag), axis=axis)
-
-
-def max_lag_calc(data, limit: int = 10):
-    nobs = len(data)
-    max_lag = min(round(12 * (nobs / 100) ** (1 / 4)), int((nobs) / 3) - 1)
-    return max_lag
-
-
 def load_event_log_names():
     list_of_files = {}
     for dir_path, dir_names, filenames in os.walk(config.DEFAULT_INPUT_DIR):
@@ -304,7 +277,6 @@ def load_event_log_names():
         sys.exit()
     return list_of_files
 
-
 def load_log(file_path, file_name):
     if file_name.endswith('.xes'):
         variant = xes_importer.Variants.ITERPARSE
@@ -316,7 +288,6 @@ def load_log(file_path, file_name):
         print("The import file is not in the xes-format")
         sys.exit()
     return log
-
 
 def compute_log_object_metrics(event_log):
     log_object = pf.EventLogClass(event_log)
@@ -344,8 +315,3 @@ def timestamps_to_utc(log):
             except:
                 pass
     return log
-
-
-def grouper(input_list, n=2):
-    for i in range(len(input_list) - (n - 1)):
-        yield input_list[i:i + n]

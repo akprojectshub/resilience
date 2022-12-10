@@ -1,24 +1,9 @@
+# This scrip stores information about model diagnostics
+
 import pandas as pd
-import numpy as np
-from packages import configuration as config, visualization as visual
+from packages import configuration as config
 import matplotlib.pyplot as plt
 from sklearn.metrics import r2_score
-
-
-
-def model_R2(model_fitted, kpi):
-    kpi_fit = model_fitted.fittedvalues[kpi]
-    res = model_fitted.resid[kpi]
-    kpi_v = kpi_fit + res
-    return 1 - np.sum(res.values ** 2) / np.sum((kpi_v.values - kpi_v.values.mean()) ** 2)
-
-
-def model_R2_adj(model_fitted, kpi):
-    R2 = model_R2(model_fitted, kpi)
-    n = model_fitted.nobs
-    k = model_fitted.df_model
-    return 1 - ((1 - R2) * (n - 1) / (n - k - 1))
-
 
 def model_diagnostics(model_fitted, trend, percentile, data_temp):
     output = {}
@@ -35,18 +20,12 @@ def model_diagnostics(model_fitted, trend, percentile, data_temp):
     output['features_model'] = len(model_fitted.names)
     output['features_model_name'] = ', '.join(str(x) for x in model_fitted.names)
     output['kpi'] = config.KPI
-
     # Model setting info
     output['observations'] = model_fitted.nobs
     output['window'] = config.WINDOW
     output['wucd'] = percentile
     output['trend'] = trend
     output['var_p'] = model_fitted.k_ar
-    #output['stationary_adf_c'] = str((data_temp.apply(lambda x: adfuller(x, autolag='AIC', regression='c')[1], axis=0) <= 0.05).values)
-    #output['stationary_adf_ct'] = str((data_temp.apply(lambda x: adfuller(x, autolag='AIC', regression='ct')[1], axis=0) <= 0.05).values)
-    #output['stationary_kpss_c'] = str((data_temp.apply(lambda x: kpss(x, regression='c')[1], axis=0) >= 0.05).values)
-    #output['stationary_kpss_ct'] = str((data_temp.apply(lambda x: kpss(x, regression='ct')[1], axis=0) >= 0.05).values)
-
     output['aic'] = model_fitted.aic
     output['bic'] = model_fitted.bic
     output['hqic'] = model_fitted.hqic
@@ -71,41 +50,12 @@ def model_diagnostics(model_fitted, trend, percentile, data_temp):
         output['test_whiteness'] = 'na'
 
     output['model_accepted'] = 'na'
-    #output['scale_factor'] = 'na'
-    #output['impact_delay'] = 'na'
-    #output['impact_max'] = 'na'
-    #output['impact_recovery'] = 'na'
-    #output['cum_effect'] = 'na'
-
-
     output_df = pd.DataFrame(output, [0])
 
     return output_df
 
 
-def model_adequacy_check(model_diagnostics):
-    selected = False
-    # check model adequacy and accept or reject it
-    for i, row in model_diagnostics.iterrows():
-        if row['log_name'] == config.FILE_NAME and row['is_stable'] == True and row['test_whiteness'] == 'fail to reject H_0':
-            # output['test_normality'] == 'reject H_0':
-            model_diagnostics.loc[i, 'model_accepted'] = 'yes'
-            selected = True
-        else:
-            model_diagnostics.loc[i, 'model_accepted'] = 'no'
 
-    return selected
-
-
-def select_best_model_data(model_diagnostics, model_fitted_all):
-    # Selection based model based on R2_adj
-    best_setting_index = model_diagnostics.loc[model_diagnostics['model_accepted'] == 'yes'].R2_adj.idxmax()
-    best_settings = model_diagnostics.loc[best_setting_index]
-    data_opt, model_fitted_opt = model_fitted_all[best_setting_index]
-    model_diagnostics['optimal'] = 'no'
-    model_diagnostics.loc[best_setting_index, 'optimal'] = 'yes'
-
-    return model_fitted_opt, data_opt, best_settings
 
 
 def model_diagnostics_plots(model_fitted, kpi, trend, show='on'):

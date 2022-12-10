@@ -1,6 +1,7 @@
+# This script stores visualization functions
+
 import matplotlib.pyplot as plt
 import pandas as pd
-
 import packages.configuration as config
 
 def plot_process_features(data: pd.DataFrame, title: str = 'Time series'):
@@ -9,7 +10,7 @@ def plot_process_features(data: pd.DataFrame, title: str = 'Time series'):
         plt.title(f"{title}")
         plt.show()
 
-    return
+    return None
 
 def plot_IRF_running_example_bpi_15_5(temp, model_opt, kpi_index):
 
@@ -31,7 +32,6 @@ def plot_IRF_running_example_bpi_15_5(temp, model_opt, kpi_index):
 
     return None
 
-
 def plot_warm_up_and_cool_down_phases(data_initial, data):
 
     if config.FILE_NAME == 'helpdesk_log.xes':
@@ -48,9 +48,6 @@ def plot_warm_up_and_cool_down_phases(data_initial, data):
         plt.show()
         plt.close()
     return None
-
-
-
 
 def model_diagnostic_plot(data_initial, data, data_opt, model_opt, plot_show: str = 'off'):
     # plots
@@ -92,7 +89,6 @@ def model_diagnostic_plot(data_initial, data, data_opt, model_opt, plot_show: st
         plt.close()
 
     return None
-
 
 def plot_time_series(data, plot_name: str = 'plot_name'):
     #full_column_name = [value[0] for key, value in config.METRICS.items() if key in data.columns]
