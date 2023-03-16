@@ -35,7 +35,7 @@ application process at a Dutch municipality. The nature of these logs makes them
 they allow us to assess and compare the resilience of the same process across different municipalities,
 accounting for differences in its execution and implementation.
 
-The evaluation results are stored in the folder 'results'.
+The evaluation results are stored in the folder 'evaluation/results'.
 
 ## Reproducibility
 To reproduce the experiment results reported in the paper:
