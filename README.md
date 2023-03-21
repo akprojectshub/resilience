@@ -99,12 +99,8 @@ of the second experiment in Table 3 (four resilience measures)
 │   │   │   ├── table_2_experiment_1.py
 │   │   │   ├── table_3_experiment_2.py
 ├── figures
-│   ├── fig_approach_overview.pdf
-│   ├── fig_process_resilience_curve.pdf
-│   ├── fig_process_resilience_measures.pdf
-│   ├── fig_process_resilience_real_life_curve.pdf
+│   ├── figures.zip
 │   ├── fig_process_resilience_repo.svg
-│   ├── fig_time_series_wucd_detection.pdf
 ├── input
 │   ├── evaluation_logs.zip
 ├── interim

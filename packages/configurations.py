@@ -1,7 +1,5 @@
 # This file contains all model (hyper)parameters and configuration
-
 import os
-
 
 ###################################################################
 # EXECUTION SETTINGS
@@ -21,16 +19,6 @@ FEATURES_D = {'act_c': ['active_cases', 'par', 'factor'],
               'act_r': ['active_resources', 'par', 'factor'],}
 FEATURES_A = {}
 
-# Implemented feature options:
-    #'act_c': ['active_cases', 'par', 'factor'],
-    #'arr_r': ['arrival_rate', 'par', 'factor'],
-    #'act_r': ['active_resources', 'par', 'factor'],
-    #'act_r_type': ['active_resource_types', 70, 'factor'],
-    #'cl_arr_r': ['parts', 70, 'factor'],
-    #'cl_act_c': ['parts', 100, 'factor'],
-# To add new features, you need first to implement the calculation in the class EventLogMetrics (file "process_features")
-
-
 ###################################################################
 # HYPERPARAMETERS
 ###################################################################
@@ -39,13 +27,6 @@ WINDOW = "na"
 PERCENTILES = [0.01, 0.05, 0.1, 0.15, 0.2]
 PERCENTILE = 0.0
 TRENDS = ["n", "c", "ct"]
-
-# WINDOWS = ['W']
-# WINDOW = "na"
-# PERCENTILES = [0.05]
-# PERCENTILE = 0.0
-# TRENDS = ["n", "c", "ct"]
-
 
 ###################################################################
 # GLOBAL VARIABLES
@@ -57,7 +38,6 @@ LOG_OBJECT = ''
 KPI = 'na'
 EXPERIMENT_2_case_types = {}
 
-
 ###################################################################
 # TIMEFRAMING
 ###################################################################
@@ -68,7 +48,6 @@ EXPERIMENT_2_case_types = {}
 # TIMEFRAMING = {'start': '2010-10-01 00:00:00+00:00', 'end': '2012-04-30 00:00:00+00:00'}
 # TIMEFRAMING = {'start': '2012-05-01 00:00:00+00:00', 'end': '2013-12-31 00:00:00+00:00'}
 TIMEFRAMING = {}
-
 
 ###################################################################
 # DEFAULT DIRECTORIES
@@ -87,4 +66,3 @@ DEFAULT_RESOURCE_ATTR = 'org:resource'
 DEFAULT_EVENT_ATTR = 'concept:name'
 DEFAULT_CASE_ATTR = 'concept:name'
 DEFAULT_TIMESTAMP_ATTR = 'time:timestamp'
-
