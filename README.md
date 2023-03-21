@@ -3,10 +3,37 @@
 written by <a href="mailto:alexander.kraus@uni-mannheim.de">Alexander Kraus</a><br />
 </sub>
 
-## About
+## About Repository
 This repository contains the prototype of the approach and details on the data collection, experiment configurations, 
 and raw results presented in (paper under review)
 *Alexander Kraus, Jana-Rebecca Rehse, Han van der Aa (2022). 'Assessing Business Process Resilience through Data-driven Quantification of Disruption Impact.'<br>*
+
+
+## About Research
+
+### Context
+Process resilience refers to this ability of an organizational process to deal with a disruption and recover from it.
+As a means to ensure consistent performance despite the occurrence of disruptions, being resilient is thus a
+core competence for organizations. In this regard, the first key step towards achieving resilience is for organizations
+to understand how resilient their processes actually are, which involves assessing how they respond to different
+kinds of disruptions.
+
+### Problem
+Although recognized as important, few works focus on such resilience assessment, thus barring organizations from 
+gaining the necessary insights into how much their processes are affected by disruptions and how long it takes them to recove
+
+### Solution
+We propose an approach that assesses process resilience in a data-driven and fully-automated manner, 
+requiring just an event log as input. For a potential disruption, such as a sudden drop in resources or an increase in
+cases, our approach quantifies the disruption’s impact on process performance according to four measures:
+1. Time-to-impact
+2. Recovery time
+3. Maximal performance deviation
+4. Cumulative performance loss,
+
+which jointly characterize the duration and severity of the disruption’s impact.
+
+![image description](/figures/fig_process_resilience_repo.svg)
 
 ## Setup and Usage
 
@@ -35,6 +62,11 @@ application process at a Dutch municipality. The nature of these logs makes them
 they allow us to assess and compare the resilience of the same process across different municipalities,
 accounting for differences in its execution and implementation.
 
+To obtain our evaluation results:
+1. Unpack the zipped event logs in the folder 'input/'
+2. Set the parameter 'EXPERIMENT' in the file 'packages/configurations.py' to 1 or 2
+3. Run the project using <code>python main.py</code>
+
 The evaluation results are stored in the folder 'evaluation/results'.
 
 ## Reproducibility
@@ -48,6 +80,46 @@ of the first experiment in Table 2 (four resilience measures)
 of the second experiment in Table 3 (four resilience measures)
 6. execute <code>tpython table_3_experiment_2.py</code> from 'evaluation/statistics' to obtain statistics from Table 3
 
+## Repository Structure
+```
+├── evaluation
+│   ├── experiment_setups
+│   │   ├── experiment_1_setup.py
+│   │   ├── experiment_2_setup.py
+│   ├── results
+│   │   │   ├── experiment_1_console.txt
+│   │   │   ├── experiment_1_resilience_raw.txt
+│   │   │   ├── experiment_1_table_2_avg_sd_cv.csv
+│   │   │   ├── experiment_2_console.txt
+│   │   │   ├── experiment_2_resilience_raw.txt
+│   │   │   ├── experiment_2_table_3_avg_sd_cv.csv
+│   │   │   ├── table_1_log_properties.csv
+│   ├── statistics_calc
+│   │   │   ├── table_1_log_properties.py
+│   │   │   ├── table_2_experiment_1.py
+│   │   │   ├── table_3_experiment_2.py
+├── figures
+│   ├── fig_approach_overview.pdf
+│   ├── fig_process_resilience_curve.pdf
+│   ├── fig_process_resilience_measures.pdf
+│   ├── fig_process_resilience_real_life_curve.pdf
+│   ├── fig_process_resilience_repo.svg
+│   ├── fig_time_series_wucd_detection.pdf
+├── input
+│   ├── evaluation_logs.zip
+├── interim
+├── output
+├── packages
+│   ├── configuration.py
+│   ├── diagnostics.py
+│   ├── process_features.py
+│   ├── utilities.py
+│   ├── visualization.py
+├── .gitignore
+├── main.py
+├── README.md
+└── requirements.txt
+```
 
 ## References
 * [pm4py](https://pm4py.fit.fraunhofer.de)
