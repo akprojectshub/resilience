@@ -2,7 +2,7 @@
 
 import matplotlib.pyplot as plt
 import pandas as pd
-import packages.configuration as config
+import packages.configurations as config
 
 def plot_process_features(data: pd.DataFrame, title: str = 'Time series'):
     if config.PLOTTING == 'on':

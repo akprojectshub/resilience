@@ -1,7 +1,7 @@
 # This scrip stores information about model diagnostics
 
 import pandas as pd
-from packages import configuration as config
+from packages import configurations as config
 import matplotlib.pyplot as plt
 from sklearn.metrics import r2_score
 

@@ -5,7 +5,7 @@ from packages import utilities as util
 from pm4py.algo.filtering.log.attributes import attributes_filter
 from pm4py.statistics.traces.generic.log import case_statistics
 import numpy as np
-from packages import configuration as config
+from packages import configurations as config
 from tqdm import tqdm
 from datetime import date
 import collections as collections
