@@ -132,14 +132,14 @@ def wucd_detection_phase(data, q_level: float = config.PERCENTILE):
     except:
         wucd_act_c = config.LOG_OBJECT.metrics.wucd_act_c
 
-    data_without_zeros = wucd_act_c[wucd_act_c.act_c > 1]
+    data_without_zeros = wucd_act_c[wucd_act_c.act_c >= 2]
 
     # warm-up detection based on active cases
     cut_value = np.quantile(data_without_zeros, q_level)
-    in_scope_windows = [idx for idx, val in enumerate(wucd_act_c.act_c) if val >= cut_value]
+    in_scope_windows = [idx for idx, val in enumerate(wucd_act_c.act_c) if val > cut_value]
     warm_up_cut_window = in_scope_windows[0]
     # cool-down detection based on active cases
-    cool_down_cut_window = in_scope_windows[-1]+1
+    cool_down_cut_window = in_scope_windows[-1]
     # Print WUCD step evaluation statement
     new_len = len(data[warm_up_cut_window:cool_down_cut_window])
     print(f"Warm up and cool-down detection step: removed {len(data) - new_len} from {len(data)} "
