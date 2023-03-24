@@ -6,7 +6,7 @@ import numpy as np
 from statsmodels.tsa.api import VAR
 from tqdm import tqdm
 from packages import utilities as util
-from packages import configuration as config, diagnostics as modeling
+from packages import configurations as config, diagnostics as modeling
 
 
 def config_setup(experiment: int = 0):
