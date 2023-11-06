@@ -32,7 +32,7 @@ TRENDS = ["n", "c", "ct"]
 # GLOBAL VARIABLES
 ###################################################################
 FILE_NAME = 'na'
-INTERIM_CALC = 'on'
+INTERIM_CALC = 'off'
 PLOTTING = 'off'
 LOG_OBJECT = ''
 KPI = 'na'
