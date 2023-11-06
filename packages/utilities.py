@@ -8,14 +8,60 @@ import packages.process_features as pf
 import pytz
 import pickle
 import pandas as pd
+from scipy import stats
+
 import numpy as np
 import time
 from copy import deepcopy
+from packages import visualization as visual
 from pm4py.algo.filtering.log.end_activities import end_activities_filter
 from pm4py.algo.filtering.log.start_activities import start_activities_filter
 from pm4py.statistics.start_activities.common import get as start_activities_common
 from pm4py.statistics.end_activities.common import get as end_activities_common
 import itertools
+from collections import defaultdict
+import matplotlib.pyplot as plt
+
+
+def detect_actual_disruption(data, significance: int = 3):
+    # significance defines a threshold, e.g., 2 standard deviations
+
+    visual.plot_process_features(data)
+
+    descriptions = defaultdict(pd.DataFrame)
+    features = data.columns.values.tolist()
+    for feature in features:
+        # Calculate Z-scores
+        z_scores = stats.zscore(data[feature])
+        # Identify significant outliers
+        outliers = (z_scores > significance) | (z_scores < -significance)
+
+        # Plot
+        if config.PLOTTING:
+            plt.plot(z_scores)
+            plt.axhline(y=significance, color='r', linestyle='--', label='Threshold')
+            plt.axhline(y=-significance, color='r', linestyle='--', label='Threshold')
+            plt.title(f'Z-score for {feature} values, significance: {significance} st.dev.')
+            plt.show()
+
+        # Filter DataFrame to get rows with significant outliers
+        outlier_df = data.loc[outliers][feature].to_frame()
+        #outlier_df = pd.merge(outlier_df, z_scores[outliers].to_frame(), left_index=True, right_index=True, how='left')
+        outlier_df['severity'] = z_scores[outliers]
+        descriptions[feature] = outlier_df
+
+    return descriptions
+
+
+def split_data(data, split_par: int = config.SPLIT_PAR):
+    log_object = config.LOG_OBJECT
+    trace_start_moments = [trace[0][config.DEFAULT_TIMESTAMP_ATTR] for trace in log_object.log ]
+    total_traces = len(trace_start_moments)
+    split_trace_moment = trace_start_moments[int(split_par * total_traces)]
+    idx = data.index.get_indexer([split_trace_moment], method='nearest')[0]
+    data_train = data.iloc[:idx]
+    data_test = data.iloc[idx:]
+    return data_train, data_test
 
 
 def calc_feature_combination_pairs(features, option: False):
