@@ -6,6 +6,7 @@ import numpy as np
 from statsmodels.tsa.api import VAR
 from tqdm import tqdm
 from packages import utilities as util
+from packages import visualization as visual
 from packages import configurations as config, diagnostics as modeling
 
 
@@ -59,6 +60,8 @@ def model_collection_generation(all_models, all_diagnostics):
     print('_' * 80)
     print(f"Log in progress: '{log_name}, window: {window}")
 
+    all_disruptions = []
+
     # 1.1 STEP: DATA LOADING and TIME SERIES generation
     data_initial = util.load_data(log_path, log_name)
     data_clean = util.data_clean_up(data_initial)
@@ -73,6 +76,7 @@ def model_collection_generation(all_models, all_diagnostics):
         end = config.TIMEFRAMING['end']
         data_clean = data_clean.loc[(data_clean.index >= start) & (data_clean.index <= end)]
 
+
     # 1.2. STEP: WARM-UP AND COOL-DOWN PHASE DETECTION
     for percentile in config.PERCENTILES:
         config.PERCENTILE = percentile
@@ -82,25 +86,31 @@ def model_collection_generation(all_models, all_diagnostics):
             print(f"Error {log_name}: the data length is too short: only {len(data)} periods")
             continue
 
+        # 1.3. Step: SPLIT DATA INTO TRAIN AND TEST
+        # TODO: WIP HERE
+        data_clean_train, data_clean_test = util.split_data(data)
+        disruptions = util.detect_actual_disruption(data)
+        all_disruptions.append([disruptions, percentile])
+
         # 2. STEP: STATISTICAL MODELING
         # TODO: improve feature selection process
-        features = list(data.columns)
+        features = list(data_clean_train.columns)
         scope_features = util.calc_feature_combination_pairs(features, option=False)
         for columns in scope_features:
-            data_temp = data[columns]
+            data_clean_train_temp = data_clean_train[columns]
             for trend in config.TRENDS:
                 try:
-                    model = VAR(data_temp)
+                    model = VAR(data_clean_train_temp)
                     model_fitted = model.fit(ic='aic', verbose=False, trend=trend)
-                    diagnostics = modeling.model_diagnostics(model_fitted, trend, percentile, data_temp)
                     all_models.append(model_fitted)
+                    diagnostics = modeling.model_diagnostics(model_fitted, trend, percentile)
                     all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
                 except:
                     print(f"Cannot fit a VAR model for '{log_name}: {window}, {trend}, {percentile}, {columns}")
                     print('#' * 80)
                     continue
 
-    return all_models, all_diagnostics
+    return all_models, all_diagnostics, all_disruptions
 
 
 def model_adequacy_check():
@@ -203,16 +213,21 @@ if __name__ == "__main__":
     # Define main output variables
     all_diagnostics = pd.DataFrame()
     all_models = []
+    all_disruptions = []
     # Run for each event log
     list_of_event_logs = util.load_event_log_names()
     for log_name, log_path in list_of_event_logs.items():
         config.FILE_NAME = log_name[:-4]
-        config_setup(experiment=config.EXPERIMENT)
-        # Run for each window option
-        for window in tqdm(config.WINDOWS, leave=False):
-            config.WINDOW = window
-            # Create collection of models and diagnostics
-            all_models, all_diagnostics = model_collection_generation(all_models, all_diagnostics)
+        if log_name.endswith('bpic_15_municipality_5.xes'):
+            config_setup(experiment=config.EXPERIMENT)
+            # Run for each window option
+            for window in tqdm(config.WINDOWS, leave=False):
+                config.WINDOW = window
+                # Create collection of models and diagnostics
+                all_models, all_diagnostics, disruptions = model_collection_generation(all_models, all_diagnostics)
+                disruptions.extend([window])
+                disruptions.extend([log_name])
+                all_disruptions.append(disruptions)
     # Models' adequacy check
     model_adequacy_check()
     # Optimal model selection
