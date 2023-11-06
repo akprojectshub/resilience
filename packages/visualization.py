@@ -5,8 +5,8 @@ import pandas as pd
 import packages.configurations as config
 
 def plot_process_features(data: pd.DataFrame, title: str = 'Time series'):
-    if config.PLOTTING == 'on':
-        data.plot(subplots=True, legend=False, layout=(2, 2), figsize=(14, 6))
+    if config.PLOTTING:
+        data.plot(subplots=True, legend=True, layout=(2, 2), figsize=(14, 6))
         plt.title(f"{title}")
         plt.show()
 
@@ -100,7 +100,7 @@ def plot_time_series(data, plot_name: str = 'plot_name'):
     plt.tight_layout()
     plt.suptitle(f'{plot_name}')  # or plt.suptitle('Main title')
     plt.savefig(f'{config.DEFAULT_OUTPUT_DIR}/plot_{config.FILE_NAME}_{plot_name}.pdf', bbox_inches='tight')
-    if config.PLOTTING == 'on':
+    if config.PLOTTING:
         plt.show()
     plt.close()
 

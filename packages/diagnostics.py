@@ -5,7 +5,7 @@ from packages import configurations as config
 import matplotlib.pyplot as plt
 from sklearn.metrics import r2_score
 
-def model_diagnostics(model_fitted, trend, percentile, data_temp):
+def model_diagnostics(model_fitted, trend, percentile):
     output = {}
     # General info
     output['log_name'] = config.FILE_NAME

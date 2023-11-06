@@ -22,8 +22,8 @@ class EventLogClass:
         self.log = log
         self.log_name = config.FILE_NAME
         self.step_freq = config.WINDOW
-        self.starttime = min(attributes_filter.get_attribute_values(log, "time:timestamp").keys())
-        self.endtime = max(attributes_filter.get_attribute_values(log, "time:timestamp").keys())
+        self.starttime = min(attributes_filter.get_attribute_values(log, config.DEFAULT_TIMESTAMP_ATTR).keys())
+        self.endtime = max(attributes_filter.get_attribute_values(log, config.DEFAULT_TIMESTAMP_ATTR).keys())
         timeframe = pd.date_range(start=self.starttime, end=self.endtime, freq=self.step_freq, normalize=True)
         timeframe = timeframe.union(pd.date_range(start=timeframe[-1], periods=2, freq=self.step_freq))
         self.timeframe = timeframe.union(pd.date_range(end=timeframe[0], periods=2, freq=self.step_freq))
