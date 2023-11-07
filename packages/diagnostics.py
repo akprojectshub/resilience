@@ -5,7 +5,7 @@ from packages import configurations as config
 import matplotlib.pyplot as plt
 from sklearn.metrics import r2_score
 
-def model_diagnostics(model_fitted, trend, percentile):
+def model_diagnostics(model_fitted, trend, percentile, model_id):
     output = {}
     # General info
     output['log_name'] = config.FILE_NAME
@@ -14,6 +14,7 @@ def model_diagnostics(model_fitted, trend, percentile):
     output['features_calc'] = len(config.LOG_OBJECT.metrics.metric_name)
     output['features_calc_name'] = str(config.LOG_OBJECT.metrics.metric_name)
     output['resilience_scenario'] = str(config.RESILIENCE_SCENARIO)
+    output['model_id'] = model_id
     output['features_D'] = str(list(config.FEATURES_D.keys()))
     output['features_A'] = str(list(config.FEATURES_A.keys()))
     output['features_P'] = str(list(config.FEATURES_P.keys()))
@@ -30,6 +31,8 @@ def model_diagnostics(model_fitted, trend, percentile):
     output['bic'] = model_fitted.bic
     output['hqic'] = model_fitted.hqic
     output['fpe'] = model_fitted.fpe
+    #output['disruption'] = disruptions
+
 
     if model_fitted.k_ar > 0:
         # Adequacy test

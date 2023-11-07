@@ -43,7 +43,7 @@ def config_setup(experiment: int = 0):
     return None
 
 
-def experiment_2_most_common_case_type_selection(data_clean):
+def experiment_2_most_common_case_type_selection(data_clean, log_name):
     feature_relevant = data_clean.columns.to_list()
     if config.EXPERIMENT == 2:
         M_ID = log_name[-5]
@@ -55,65 +55,47 @@ def experiment_2_most_common_case_type_selection(data_clean):
     return feature_relevant
 
 
-def model_collection_generation(all_models, all_diagnostics):
-    print()
-    print('_' * 80)
-    print(f"Log in progress: '{log_name}, window: {window}")
-
-    all_disruptions = []
-
-    # 1.1 STEP: DATA LOADING and TIME SERIES generation
-    data_initial = util.load_data(log_path, log_name)
-    data_clean = util.data_clean_up(data_initial)
-
-    # Select relevant data
-    feature_relevant = experiment_2_most_common_case_type_selection(data_clean)
-    data_clean = data_clean[feature_relevant]
-
-    # After windowing, particula time period can be considered
-    if config.TIMEFRAMING:
-        start = config.TIMEFRAMING['start']
-        end = config.TIMEFRAMING['end']
-        data_clean = data_clean.loc[(data_clean.index >= start) & (data_clean.index <= end)]
-
-
-    # 1.2. STEP: WARM-UP AND COOL-DOWN PHASE DETECTION
-    for percentile in config.PERCENTILES:
-        config.PERCENTILE = percentile
-        data = util.wucd_detection_phase(data_clean, q_level=config.PERCENTILE)
-        # TODO: data length condition
-        if len(data) <= 4:
-            print(f"Error {log_name}: the data length is too short: only {len(data)} periods")
-            continue
-
-        # 1.3. Step: SPLIT DATA INTO TRAIN AND TEST
-        # TODO: WIP HERE
-        data_clean_train, data_clean_test = util.split_data(data)
-        disruptions = util.detect_actual_disruption(data)
-        all_disruptions.append([disruptions, percentile])
-
-        # 2. STEP: STATISTICAL MODELING
-        # TODO: improve feature selection process
-        features = list(data_clean_train.columns)
-        scope_features = util.calc_feature_combination_pairs(features, option=False)
-        for columns in scope_features:
-            data_clean_train_temp = data_clean_train[columns]
-            for trend in config.TRENDS:
-                try:
-                    model = VAR(data_clean_train_temp)
-                    model_fitted = model.fit(ic='aic', verbose=False, trend=trend)
-                    all_models.append(model_fitted)
-                    diagnostics = modeling.model_diagnostics(model_fitted, trend, percentile)
-                    all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
-                except:
-                    print(f"Cannot fit a VAR model for '{log_name}: {window}, {trend}, {percentile}, {columns}")
-                    print('#' * 80)
-                    continue
-
-    return all_models, all_diagnostics, all_disruptions
+# def model_collection_generation(all_models, all_diagnostics):
+#     print()
+#
+#     # 1.2. STEP: WARM-UP AND COOL-DOWN PHASE DETECTION
+#     for percentile in config.PERCENTILES:
+#         config.PERCENTILE = percentile
+#         data = util.wucd_detection_phase(data_clean, q_level=config.PERCENTILE)
+#         # TODO: data length condition
+#         if len(data) <= 4:
+#             print(f"Error {log_name}: the data length is too short: only {len(data)} periods")
+#             continue
+#
+#         # 1.3. Step: SPLIT DATA INTO TRAIN AND TEST
+#         # TODO: WIP HERE
+#         data_clean_train, data_clean_test = util.split_data(data)
+#         disruptions = util.detect_actual_disruption(data)
+#         all_disruptions.append([disruptions, percentile])
+#
+#         # 2. STEP: STATISTICAL MODELING
+#         # TODO: improve feature selection process
+#         features = list(data_clean_train.columns)
+#         scope_features = util.calc_feature_combination_pairs(features, option=False)
+#         for columns in scope_features:
+#             data_clean_train_temp = data_clean_train[columns]
+#             for trend in config.TRENDS:
+#                 try:
+#                     model = VAR(data_clean_train_temp)
+#                     model_fitted = model.fit(ic='aic', verbose=False, trend=trend)
+#                     all_models.append([model_fitted, disruptions, percentile])
+#                     diagnostics = modeling.model_diagnostics(model_fitted, trend, percentile)
+#                     all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
+#
+#                 except:
+#                     print(f"Cannot fit a VAR model for '{log_name}: {window}, {trend}, {percentile}, {columns}")
+#                     print('#' * 80)
+#                     continue
+#
+#     return all_models, all_diagnostics
 
 
-def model_adequacy_check():
+def model_adequacy_check(all_diagnostics):
     # check model adequacy and accept or reject it
     for i, row in all_diagnostics.iterrows():
         if row['is_stable'] is True and row['test_whiteness'] == 'fail to reject H_0':
@@ -121,10 +103,10 @@ def model_adequacy_check():
         else:
             all_diagnostics.loc[i, 'model_accepted'] = 'no'
 
-    return None
+    return all_diagnostics
 
 
-def optimal_model_selection():
+def optimal_model_selection(all_diagnostics):
 
     all_diagnostics['optimal'] = 'no'
     metric_name = ', '.join(str(x) for x in list(config.RESILIENCE_SCENARIO.copy().keys()))
@@ -134,15 +116,16 @@ def optimal_model_selection():
     optimal_model_index = scope.groupby(['log_name']).aic.idxmin()
     all_diagnostics.loc[optimal_model_index.values, ['optimal']] = 'yes'
 
-    return None
+    return all_diagnostics
 
 
-def irf_resilience_analysis(forecast_horizon: float = 0.5, tol_deviation: float = 0.01):
+def irf_resilience_analysis(all_diagnostics, all_models, forecast_horizon: float = 0.5, tol_deviation: float = 0.01):
     data_with_resilience_results = pd.DataFrame()
-    relevant_index = all_diagnostics[all_diagnostics.model_accepted == 'yes'].index
+    relevant_index = all_diagnostics[all_diagnostics.model_accepted == 'yes'].model_id.to_list()
     # TODO: make sure that for each KPI we check the IRA results
-    for index in tqdm(relevant_index, leave=False, desc='Impulse-response analysis in progress'):
-        model = all_models[index]
+    for model_id_value in tqdm(relevant_index, leave=False, desc='Impulse-response analysis in progress'):
+        model_id = [i for i, item in enumerate(all_models) if item[0] == model_id_value][0]
+        model = all_models[model_id][1]
         horizon_max = int(round(model.nobs * forecast_horizon, 0))
         try:
             irf_results_local = model.irf(horizon_max)
@@ -166,7 +149,9 @@ def irf_resilience_analysis(forecast_horizon: float = 0.5, tol_deviation: float 
                     temp = pd.concat([temp, selected_value_df], axis=1)
             values_scaled = pd.concat([values_scaled, temp], axis=0)
         # Get the row data
-        data_row = all_diagnostics.iloc[index].copy(deep=True)
+        #data_row = all_diagnostics.iloc[model_id_value].copy(deep=True)
+        data_row = all_diagnostics[all_diagnostics.model_id == model_id_value].copy(deep=True)
+
         for feature_name, values in values_scaled.iterrows():
             feature_index = irf_results_local.model.names.index(feature_name)
             values_over_tol_level = [h for h, v in enumerate(values) if v > tol_level]
@@ -188,13 +173,13 @@ def irf_resilience_analysis(forecast_horizon: float = 0.5, tol_deviation: float 
                 data_row['cum_effect'] = 0
                 data_row['scale_factor'] = shocks[feature_index]
 
-            data_row['setting_id'] = index
+            data_row['setting_id'] = model_id_value
             data_with_resilience_results = pd.concat([data_with_resilience_results, data_row], axis=1)
 
     return data_with_resilience_results.transpose()
 
 
-def save_results():
+def save_results(irf_results):
     if config.EXPERIMENT == 1:
         irf_results.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/experiment_1_resilience_raw.csv', index=False)
         # all_diagnostics.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/experiment_1_resilience_diagnostics.csv', index=False)
@@ -207,15 +192,18 @@ def save_results():
     return None
 
 
-if __name__ == "__main__":
-    # Timing: start
-    timing = util.ExecutionTiming()
+def main():
+
     # Define main output variables
     all_diagnostics = pd.DataFrame()
     all_models = []
     all_disruptions = []
+    model_id = 1
+
     # Run for each event log
     list_of_event_logs = util.load_event_log_names()
+
+    # Main loop over all logs
     for log_name, log_path in list_of_event_logs.items():
         config.FILE_NAME = log_name[:-4]
         if log_name.endswith('bpic_15_municipality_5.xes'):
@@ -223,19 +211,76 @@ if __name__ == "__main__":
             # Run for each window option
             for window in tqdm(config.WINDOWS, leave=False):
                 config.WINDOW = window
-                # Create collection of models and diagnostics
-                all_models, all_diagnostics, disruptions = model_collection_generation(all_models, all_diagnostics)
-                disruptions.extend([window])
-                disruptions.extend([log_name])
-                all_disruptions.append(disruptions)
-    # Models' adequacy check
-    model_adequacy_check()
-    # Optimal model selection
-    optimal_model_selection()
-    # Conduct IRF for resilience analysis
-    irf_results = irf_resilience_analysis()
+                print('_' * 80)
+                print(f"Log in progress: '{log_name}, window: {window}")
 
-    save_results()
+                # 1.1 STEP: DATA LOADING and TIME SERIES generation
+                data_initial = util.load_data(log_path, log_name)
+                data_clean = util.data_clean_up(data_initial)
+
+                # Select relevant data
+                feature_relevant = experiment_2_most_common_case_type_selection(data_clean, log_name)
+                data_clean = data_clean[feature_relevant]
+
+                # After windowing, particula time period can be considered
+                if config.TIMEFRAMING:
+                    start = config.TIMEFRAMING['start']
+                    end = config.TIMEFRAMING['end']
+                    data_clean = data_clean.loc[(data_clean.index >= start) & (data_clean.index <= end)]
+
+                # 1.2. STEP: WARM-UP AND COOL-DOWN PHASE DETECTION
+                for percentile in config.PERCENTILES:
+                    config.PERCENTILE = percentile
+                    data = util.wucd_detection_phase(data_clean, q_level=config.PERCENTILE)
+                    if len(data) <= 4:
+                        print(f"Error {log_name}: the data length is too short: only {len(data)} periods")
+                        continue
+
+                    # 1.3. Step: SPLIT DATA INTO TRAIN AND TEST
+                    # TODO: WIP HERE
+                    data_clean_train, data_clean_test = util.split_data(data)
+                    disruptions = util.detect_actual_disruption(data)
+
+                    # 2. STEP: STATISTICAL MODELING
+                    # TODO: improve feature selection process
+                    features = list(data_clean_train.columns)
+                    scope_features = util.calc_feature_combination_pairs(features, option=False)
+                    for columns in scope_features:
+                        data_clean_train_temp = data_clean_train[columns]
+                        for trend in config.TRENDS:
+                            try:
+                                model = VAR(data_clean_train_temp)
+                                model_fitted = model.fit(ic='aic', verbose=False, trend=trend)
+                                all_models.append([model_id, model_fitted, disruptions])
+                                diagnostics = modeling.model_diagnostics(model_fitted, trend, percentile, model_id)
+                                all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
+                                model_id += 1
+                            except:
+                                print(
+                                    f"Cannot fit a VAR model for '{log_name}: {window}, {trend}, {percentile}, {columns}")
+                                print('#' * 80)
+                                continue
+
+
+    # Models' adequacy check
+    all_diagnostics = model_adequacy_check(all_diagnostics)
+    # Optimal model selection
+    all_diagnostics = optimal_model_selection(all_diagnostics)
+    # Conduct IRF for resilience analysis
+    irf_results = irf_resilience_analysis(all_diagnostics, all_models)
+    # Save results
+    save_results(irf_results)
+
+    return None
+
+
+
+
+
+if __name__ == "__main__":
+    # Timing: start
+    timing = util.ExecutionTiming()
+    main()
     timing.report()
     # Close the program
     sys.exit()
