@@ -9,6 +9,8 @@ import pytz
 import pickle
 import pandas as pd
 from scipy import stats
+from pathlib import Path
+from typing import Optional
 
 import numpy as np
 import time
@@ -21,7 +23,6 @@ from pm4py.statistics.end_activities.common import get as end_activities_common
 import itertools
 from collections import defaultdict
 import matplotlib.pyplot as plt
-
 
 
 def detect_actual_disruption(data, significance: int = 3):
@@ -54,9 +55,8 @@ def detect_actual_disruption(data, significance: int = 3):
     return descriptions
 
 
-def split_data(data, split_par: int = config.SPLIT_PAR):
-    log_object = config.LOG_OBJECT
-    trace_start_moments = [trace[0][config.DEFAULT_TIMESTAMP_ATTR] for trace in log_object.log ]
+def split_data(log_object, data, split_par: int = config.SPLIT_PAR):
+    trace_start_moments = [trace[0][config.DEFAULT_TIMESTAMP_ATTR] for trace in log_object.log]
     total_traces = len(trace_start_moments)
     split_trace_moment = trace_start_moments[int(split_par * total_traces)]
     idx = data.index.get_indexer([split_trace_moment], method='nearest')[0]
@@ -195,14 +195,14 @@ def load_data(log_path, log_name):
 
     # Print calculated variables
     n_initial = len(log_object.metrics.metric_name_initial)
-    n_calc = len(log_object.metrics.metric_name)
+    n_calc = len(log_object.metrics.metric_name_calc)
     print(f"{n_initial} system-level features initially set: {log_object.metrics.metric_name_initial}")
-    print(f"{n_calc} system-level features calculated: {log_object.metrics.metric_name}")
+    print(f"{n_calc} system-level features calculated: {log_object.metrics.metric_name_calc}")
 
     # save log object as a global variable
     config.LOG_OBJECT = log_object
     # transform the data to a dataframe
-    data_initial = log_object.metrics.to_dataframe()
+    data_initial = log_object.metrics.metrics_to_dataframe()
 
     return data_initial
 
@@ -242,14 +242,9 @@ def select_case_end_activity(log, decreasing_factor=0):
     return ea_list_focus
 
 
-def wucd_detection_phase(data, q_level: float = config.PERCENTILE):
+def wucd_detection_phase(log_object, data, q_level: float = config.PERCENTILE):
     # select active cases without zeros
-
-    try:
-        wucd_act_c = config.LOG_OBJECT.metrics.act_c
-    except:
-        wucd_act_c = config.LOG_OBJECT.metrics.wucd_act_c
-
+    wucd_act_c = log_object.act_c
     data_without_zeros = wucd_act_c[wucd_act_c.act_c >= 2]
 
     # warm-up detection based on active cases
@@ -262,7 +257,7 @@ def wucd_detection_phase(data, q_level: float = config.PERCENTILE):
     new_len = len(data[warm_up_cut_window:cool_down_cut_window])
     print(f"Warm up and cool-down detection step: removed {len(data) - new_len} from {len(data)} "
           f"(wu: {warm_up_cut_window}, cd: {len(data) - cool_down_cut_window}). "
-          f"Setting: cut-off {q_level}, windowing {config.WINDOW}")
+          f"Setting: cut-off {q_level}, windowing {log_object.step_freq}")
     print()
     result = data[warm_up_cut_window:cool_down_cut_window]
 
