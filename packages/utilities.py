@@ -311,6 +311,57 @@ def case_and_event_attributes_names(log):
 
     return all_case_attr, all_event_attr
 
+
+def parse_arguments():
+    # Check if the number of arguments is between 2 and 5
+    if not (1 <= len(sys.argv) <= 5):
+        print("Usage: python my_script.py path_to_log [kpi] [disruptions] [additional_features]")
+        sys.exit(1)
+
+    # Assign default values to variables
+    path_to_log, f_kpi, f_disr, f_add = [None] * 4
+
+    # Iterate over the provided arguments and assign them to variables
+    for i, arg in enumerate(sys.argv[1:], start=1):
+        if i == 1:
+            path_to_log = arg
+        elif i == 2:
+            f_kpi = arg
+        elif i == 3:
+            f_disr = arg
+        elif i == 4:
+            f_add = arg
+
+    return path_to_log, f_kpi, f_disr, f_add
+
+
+
+def process_argument(arg, default=None):
+    # Convert string representation of a single value or a list to an disctionary list
+    if arg is None:
+        return default
+    elif ',' in arg:
+        return {arg.split(',')}
+    else:
+        return {arg}
+
+
+def load_event_log_names_new(accepted_extension: str = '*.xes'):
+    input_dir = Path(config.DEFAULT_INPUT_DIR)
+
+    # Use rglob to recursively find all files with a specified extension
+    files = input_dir.rglob(accepted_extension)
+
+    list_of_files = {file for file in files}
+
+    if not list_of_files:
+        print("The input directory is empty")
+        sys.exit()
+
+    return list(list_of_files)
+
+
+
 def load_event_log_names():
     list_of_files = {}
     for dir_path, dir_names, filenames in os.walk(config.DEFAULT_INPUT_DIR):
