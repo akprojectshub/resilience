@@ -65,19 +65,48 @@ def split_data(data, split_par: int = config.SPLIT_PAR):
     return data_train, data_test
 
 
-def calc_feature_combination_pairs(features, option: False):
-    feature_pairs = []
-    if option is True:
-        features.remove(config.KPI)
-        for i in range(len(features)):
-            scope_features = list(itertools.combinations(features, i + 1))
-            scope_features = [list(x) for x in scope_features]
-            scope_features = [x + [config.KPI] for x in scope_features]
-            feature_pairs.extend(scope_features)
-    else:
-        feature_pairs.append(features)
+def calc_feature_combination_pairs(data_clean_train, resilience_scenario, option: False):
+    features = list(data_clean_train.columns)
+    features.sort()
+    KPI = list(resilience_scenario['kpi'])[0]
+    feature_combinations = []
 
-    return feature_pairs
+    if option:
+        features.remove(KPI)
+        for i in range(len(features)):
+            scope_features = itertools.combinations(features, i + 1)
+            scope_features = [list(x) + [KPI] for x in scope_features]
+            feature_combinations.extend(scope_features)
+
+    else:
+        feature_combinations.append(features + [KPI])
+
+    return feature_combinations
+
+def generate_feature_combinations(resilience_scenario, only_base=False):
+    kpi_values = list(resilience_scenario['kpi'])
+    f_disr_values = list(resilience_scenario['f_disr'])
+    f_add_values = list(resilience_scenario['f_add'])
+
+    combinations = []
+    if only_base:
+        base_combination = [value for values in resilience_scenario.values() for value in values]
+        combinations = [base_combination]
+    else:
+        for kpi_value in kpi_values:
+            for r in range(1, len(f_disr_values)+1):
+                for f_disr_combination in itertools.combinations(f_disr_values, r):
+                    for k in range(0, len(f_add_values)+1):
+                        for f_add_combination in itertools.combinations(f_add_values, k):
+                            combination = [kpi_value]
+                            combination.extend(list(f_disr_combination))
+                            combination.extend(list(f_add_combination))
+
+                            combinations.append(combination)
+
+    return combinations
+
+
 
 
 class ExecutionTiming:
