@@ -103,6 +103,48 @@ class ExecutionTiming:
         print('-' * 80)
         return None
 
+
+def create_path_to_interim_file(log_path, window: str, resilience_scenario: dict):
+    all_features = [value for nested_values in resilience_scenario.values() for value in nested_values]
+    all_features.sort()
+    file_name = f'log_object_{log_path.name[:-4]}_{window}_var_{len(all_features)}_{"_".join(all_features)}'
+    file_path = Path(config.INTERIM_CALC_DIR) / f"{file_name}.pkl"
+    return file_path
+
+
+def save_log_object_to_interim_folder(log_object, log_path, window, resilience_scenario):
+    if config.INTERIM_CALC == 'on':
+        file_path = create_path_to_interim_file(log_path, window, resilience_scenario)
+        file_path = Path(file_path)
+        with file_path.open('wb') as file:
+            pickle.dump(log_object, file)
+            print(f"Interim data for the log object is saved: {file_path}")
+
+    return None
+
+def try_to_load_log_object(log_path, window: str, resilience_scenario: dict) -> Optional[object]:
+    """
+    Load data from a pickled file if it exists.
+
+    Parameters:
+    - window (int): The window parameter.
+    - resilience_scenario (dict): The resilience scenario.
+
+    Returns:
+    - log_object: The loaded log object if the file exists, None otherwise.
+    """
+    log_object = None
+
+    if config.INTERIM_CALC == 'on':
+        file_path = create_path_to_interim_file(log_path, window, resilience_scenario)
+        if file_path.exists():
+            with file_path.open('rb') as file:
+                log_object = pickle.load(file)
+                print("Interim data for the log object is used")
+
+    return log_object
+
+
 def load_data(log_path, log_name):
     if config.INTERIM_CALC == 'on':
         try:
