@@ -23,6 +23,7 @@ from collections import defaultdict
 import matplotlib.pyplot as plt
 
 
+
 def detect_actual_disruption(data, significance: int = 3):
     # significance defines a threshold, e.g., 2 standard deviations
 
@@ -322,6 +323,15 @@ def load_event_log_names():
         print("The input directory is empty")
         sys.exit()
     return list_of_files
+
+def load_log_new(file_path):
+    variant = xes_importer.Variants.ITERPARSE
+    parameters = {variant.value.Parameters.TIMESTAMP_SORT: True}
+    log_temp = xes_importer.apply(file_path.as_posix(), variant=variant, parameters=parameters)
+    log = timestamps_to_utc(log_temp)
+
+    return log
+
 
 def load_log(file_path, file_name):
     if file_name.endswith('.xes'):
