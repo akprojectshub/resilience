@@ -5,25 +5,25 @@ from packages import configurations as config
 import matplotlib.pyplot as plt
 from sklearn.metrics import r2_score
 
-def model_diagnostics(model_fitted, trend, percentile, model_id):
+def model_diagnostics(log_object, model_fitted, trend, percentile, model_id):
     output = {}
     # General info
-    output['log_name'] = config.FILE_NAME
-    output['features_init_n'] = len(config.LOG_OBJECT.metrics.metric_name_initial)
-    output['features_init_name'] = str(config.LOG_OBJECT.metrics.metric_name_initial)
-    output['features_calc'] = len(config.LOG_OBJECT.metrics.metric_name)
-    output['features_calc_name'] = str(config.LOG_OBJECT.metrics.metric_name)
-    output['resilience_scenario'] = str(config.RESILIENCE_SCENARIO)
+    output['log_name'] = log_object.log_name
+    output['features_init_n'] = len(log_object.metric_name_initial)
+    output['features_init_name'] = str(log_object.metric_name_initial)
+    output['features_calc'] = len(log_object.metric_name_calc)
+    output['features_calc_name'] = str(log_object.metric_name_calc)
+    output['resilience_scenario'] = str(log_object.resilience_scenario)
     output['model_id'] = model_id
-    output['features_D'] = str(list(config.FEATURES_D.keys()))
-    output['features_A'] = str(list(config.FEATURES_A.keys()))
-    output['features_P'] = str(list(config.FEATURES_P.keys()))
+    output['features_D'] = str(list(log_object.resilience_scenario['f_disr']))
+    output['features_A'] = str(list(log_object.resilience_scenario['f_add']))
+    output['features_P'] = str(list(log_object.resilience_scenario['kpi']))
     output['features_model'] = len(model_fitted.names)
     output['features_model_name'] = ', '.join(str(x) for x in model_fitted.names)
-    output['kpi'] = config.KPI
+    output['kpi'] = str(list(log_object.resilience_scenario['kpi']))
     # Model setting info
     output['observations'] = model_fitted.nobs
-    output['window'] = config.WINDOW
+    output['window'] = log_object.step_freq
     output['wucd'] = percentile
     output['trend'] = trend
     output['var_p'] = model_fitted.k_ar
