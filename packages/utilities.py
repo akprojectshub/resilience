@@ -69,6 +69,8 @@ def detect_actual_disruption(data, significance: int = 3):
         z_scores = stats.zscore(data[feature])
         # Identify significant outliers
         outliers = (z_scores > significance) | (z_scores < -significance)
+        # Average value
+        avg_values = data[feature].mean()
         # Plot
         if config.PLOTTING:
             plt.plot(z_scores)
@@ -82,6 +84,8 @@ def detect_actual_disruption(data, significance: int = 3):
         outlier_df = outlier_df.rename(columns={feature: 'value'})
         outlier_df[Disruption.severity.value] = z_scores[outliers]
         outlier_df[Disruption.feature.value] = feature
+        outlier_df[Disruption.feature_mean.value] = avg_values
+        outlier_df.index.name = Disruption.disruption_moment.value
         descriptions = pd.concat([descriptions, outlier_df])
 
     return descriptions

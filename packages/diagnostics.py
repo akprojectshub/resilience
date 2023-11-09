@@ -11,7 +11,7 @@ def model_diagnostics(log_object, model_fitted, trend, percentile, model_id):
     # General info
     output[Diagnostics.log_name.value] = log_object.log_name
     output[Diagnostics.features_init_n.value] = len(log_object.metric_name_initial)
-    output[Diagnostics.features_init_name] = str(log_object.metric_name_initial)
+    output[Diagnostics.features_init_name.value] = str(log_object.metric_name_initial)
     output[Diagnostics.features_calc.value] = len(log_object.metric_name_calc)
     output[Diagnostics.features_calc_name.value] = str(log_object.metric_name_calc)
     output[Diagnostics.scenario.value] = str(log_object.resilience_scenario)
