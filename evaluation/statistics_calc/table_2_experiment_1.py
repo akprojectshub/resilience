@@ -32,7 +32,7 @@ if __name__ == "__main__":
         # load event log
         data_initial = util.load_data(log_path, log_name)
         data_clean = util.data_clean_up(data_initial)
-        data = util.wucd_detection_phase(data_clean, q_level=config.PERCENTILE)
+        data = util.remove_workup_and_cool_down_phases(data_clean, q_level=config.PERCENTILE)
 
         for column_name in data:
             values_avg = round(data[column_name].mean(), 2)

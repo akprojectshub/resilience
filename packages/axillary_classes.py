@@ -1,0 +1,68 @@
+from enum import Enum
+
+
+class ConfigurationNames(Enum):
+    window = 'windows'
+    percentile = 'percentiles'
+    trend = 'trends'
+
+
+class ResilienceScenarioSets(Enum):
+    kpi = 'kpi'
+    f_disruptions = 'f_disr'
+    f_additionals = 'f_add'
+
+
+class Disruption(Enum):
+    severity = 'severity'
+    feature = 'disruption_feature'
+    size = 'size'
+
+
+class Diagnostics(Enum):
+    log_name = 'log_name'
+    features_init_n = 'features_init_n'
+    features_init_name = 'features_init_name'
+    features_calc = 'features_calc'
+    features_calc_name = 'features_calc_name'
+    scenario = 'resilience_scenario'
+    model_id = 'model_id'
+    f_disruption = 'f_disruption'
+    f_additional = 'f_additional'
+    f_performance = 'f_performance'
+    features_model = 'features_model'
+    features_model_name = 'features_model_name'
+    kpi = 'kpi'
+    observations = 'observatons'
+    window = 'window'
+    wucd = 'wucd'
+    trend = 'trend'
+    var_p = 'var_p'
+    aic = 'aic'
+    bic = 'bic'
+    hqic = 'hqic'
+    fpe = 'fpe'
+    R2 = 'R2'
+    R2_adj = 'R2_adj'
+    is_stable = 'is_stabl'
+    test_white = 'test_whiteness'
+    model_accepted = 'model_accepted'
+    model_optimal = 'optimal'
+
+class IRAfields(Enum):
+
+    feature_impulse = 'impulse_feature'
+    feature_response = 'response_feature'
+
+    tol_deviation = 'tol_deviation'
+    tol_level = 'tol_level'
+
+    time_to_impact = 'time_to_impact'
+    time_to_recovery = 'time_to_recover'
+    recovery_time = 'recovery_time'
+    max_impact = 'maximum_impact'
+    max_impact_moment = 'max_impact_moment'
+    cum_loss = 'cum_loss'
+
+
+

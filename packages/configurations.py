@@ -23,12 +23,9 @@ FEATURES_A = {}
 # HYPERPARAMETERS
 ###################################################################
 WINDOWS = ['D', '4D', 'W', 'SM', 'M']
-WINDOW_NAME = 'windows'
 PERCENTILES = [0.01, 0.05, 0.1, 0.15, 0.2]
-PERCENTILES_NAME = 'wucd_percentiles'
 PERCENTILE = 0.0
 TRENDS = ["n", "c", "ct"]
-TRENDS_NAME = 'var_trends'
 ###################################################################
 # GLOBAL VARIABLES
 ###################################################################
