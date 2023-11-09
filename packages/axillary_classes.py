@@ -15,8 +15,10 @@ class ResilienceScenarioSets(Enum):
 
 class Disruption(Enum):
     severity = 'severity'
-    feature = 'disruption_feature'
+    feature = 'impulse_feature'
     size = 'size'
+    feature_mean = 'feature_mean'
+    disruption_moment = 'disruption_moment'
 
 
 class Diagnostics(Enum):
@@ -50,9 +52,9 @@ class Diagnostics(Enum):
     model_optimal = 'optimal'
 
 class IRAfields(Enum):
-
     feature_impulse = 'impulse_feature'
     feature_response = 'response_feature'
+    feature_impulse_moment = 'disruption_moment'
 
     tol_deviation = 'tol_deviation'
     tol_level = 'tol_level'
@@ -64,5 +66,8 @@ class IRAfields(Enum):
     max_impact_moment = 'max_impact_moment'
     cum_loss = 'cum_loss'
 
+class SuffixEvaluation(Enum):
+    actual = '_actual'
+    detected = '_detected'
 
 
