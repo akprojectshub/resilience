@@ -9,7 +9,8 @@ from packages import utilities as util
 from packages import configurations as config, diagnostics as modeling
 from sklearn.metrics import mean_absolute_error
 from packages import feature_calc as fc
-from packages.axillary_classes import ConfigurationNames, ResilienceScenarioSets, Disruption, Diagnostics, IRAfields
+from packages.axillary_classes import ConfigurationNames, ResilienceScenarioSets, Disruption, Diagnostics, IRAfields, SuffixEvaluation
+
 
 def config_setup(experiment: int = 0):
     if experiment == 1:
@@ -68,7 +69,6 @@ def model_adequacy_check(all_diagnostics):
 
 
 def optimal_model_selection(all_diagnostics):
-
     all_diagnostics[Diagnostics.model_optimal.value] = 'no'
     scope = all_diagnostics[all_diagnostics[Diagnostics.model_accepted.value] == 'yes']
     if not scope.empty:
@@ -81,89 +81,38 @@ def optimal_model_selection(all_diagnostics):
     return all_diagnostics, opt_model_found
 
 
-
-def irf_resilience_analysis_disruption(resilience_scenario, all_diagnostics, all_models, forecast_horizon: float = 0.5, tol_deviation: float = 0.01):
-
-    data_with_resilience_results = pd.DataFrame()
-
+def get_detected_disruptions(all_diagnostics, all_models, resilience_scenario):
     # Select optimal model, its diagnostics and id, and corresponding disruptions
     opt_model_diagnostics = all_diagnostics[all_diagnostics.optimal == 'yes'].copy(deep=True)
     opt_model_id = opt_model_diagnostics.model_id.to_list()
-    opt_model = [item[1] for item in all_models if item[0] == opt_model_id[0]][0]
     disruption_df = [item[2] for item in all_models if item[0] == opt_model_id[0]][0]
     kpi = list(resilience_scenario[ResilienceScenarioSets.kpi.value])[0]
     disruption_df = disruption_df[disruption_df[Disruption.feature.value] != kpi]
-    # Define prediction horizon
-    horizon_max = int(round(opt_model.nobs * forecast_horizon, 0))
-    try:
-        irf_results_local = opt_model.irf(horizon_max)
-    except:
-        return print("IRAnalysis failed!")
+
+    return disruption_df
 
 
-    # Define tolerated deviation of the KPI
-    shocks = np.sqrt(np.diag(opt_model.sigma_u)) * 2
-    kpi_index = irf_results_local.model.names.index(kpi)
-    tol_level = tol_deviation * shocks[kpi_index]
+def irf_resilience_analysis_disruption(resilience_scenario, all_diagnostics, all_models, forecast_horizon: float = 0.5,
+                                       tol_level: float = 0.01):
+    # TODO what is the right forecast horizon
 
-    # Extract values with an effect on the KPI
-    values_scaled = pd.DataFrame()
+    opt_model = get_opt_model(all_diagnostics, all_models)
+    forecast_horizon_max = int(round(opt_model.nobs * forecast_horizon, 0))
+    opt_irf = get_irf_analysis(opt_model, forecast_horizon_max)
+    irf_values = get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario)
+    feature_impulse_shocks = set_feature_impulse_shocks(opt_model)
+    tol_deviation = get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level)
+    disruption_df = get_detected_disruptions(all_diagnostics, all_models, resilience_scenario)
+    irf_values_scaled = rescale_response_values_disruption_based(irf_values, feature_impulse_shocks, disruption_df)
+    resilience_measures = get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario)
+    report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
 
-    for feature, disruptions in disruption_df.groupby(Disruption.feature.value):
-        for disruption_moment, disruption_record in disruptions.iterrows():
-            shock = disruption_record.value
-            for feature_index, feature in enumerate(irf_results_local.model.names):
-                if feature_index != kpi_index and feature == disruption_record[Disruption.feature.value]:
-                    temp = pd.DataFrame()
-                    for horizon_h, values in enumerate(irf_results_local.irfs):
-                        selected_value = values[kpi_index][feature_index]
-                        selected_value = shock * selected_value
-                        selected_value_df = pd.DataFrame(selected_value, index=[feature], columns=[horizon_h])
-                        temp = pd.concat([temp, selected_value_df], axis=1)
-                    temp['disruption_feature'] = disruption_record[Disruption.feature.value]
-                    temp['time_moment'] = disruption_moment
-                    temp[Disruption.size.value] = shock
-                    temp[Disruption.severity.value] = disruption_record.severity
-                    temp['severity_direction'] = util.get_sign(disruption_record.severity)
-                    values_scaled = pd.concat([values_scaled, temp], axis=0)
-
-    values_scaled = util.reorder_columns(values_scaled)
-
-    # Get the row data
-    data_row = opt_model_diagnostics.copy(deep=True)
-
-    for feature_name, values in values_scaled.iterrows():
-        integer_columns = [col for col in values_scaled.columns if isinstance(col, int)]
-        response_values = values[integer_columns]
-        values_over_tol_level = [h for h, v in enumerate(response_values) if v > tol_level]
-
-        data_row['tol_deviation'] = tol_deviation
-        data_row['tol_level'] = round(tol_level, 4)
-        data_row[Disruption.feature.value] = feature_name
-        if values_over_tol_level:
-            data_row['impact_delay'] = values_over_tol_level[0]
-            data_row['impact_max'] = np.max(values[values_over_tol_level])
-            data_row['impact_recovery_moment'] = values_over_tol_level[-1]
-            data_row['impact_recovery'] = data_row['impact_recovery_moment'] - data_row['impact_delay'] + 1
-            data_row['cum_effect'] = values[values_over_tol_level].cumsum().iloc[-1]
-            data_row[Disruption.size.value] = values.value
-        else:
-            data_row['impact_delay'] = 0
-            data_row['impact_max'] = np.max(values[values_over_tol_level])
-            data_row['impact_recovery_moment'] = 0
-            data_row['impact_recovery'] = 0
-            data_row['cum_effect'] = 0
-            data_row[Disruption.size.value] = values.value
-
-        data_with_resilience_results = pd.concat([data_with_resilience_results, data_row])
-
-    return data_with_resilience_results
+    return report
 
 
 def create_irf_report(resilience_measures, all_diagnostics, tol_level):
-
     report = all_diagnostics[all_diagnostics.optimal == 'yes'].copy(deep=True)
-    report[IRAfields.tol_level] = tol_level
+    report[IRAfields.tol_level.value] = tol_level
 
     result = pd.DataFrame()
     for index, values in resilience_measures.iterrows():
@@ -176,24 +125,23 @@ def create_irf_report(resilience_measures, all_diagnostics, tol_level):
 
 
 def get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level):
-
     kpi = list(resilience_scenario[ResilienceScenarioSets.kpi.value])[0]
     tol_deviation = tol_level * feature_impulse_shocks[kpi]
     return tol_deviation
+
+
 #
 
-#def get_shock_per_feature()
+# def get_shock_per_feature()
 #    return = np.sqrt(np.diag(opt_model.sigma_u)) * 2
 
 
-
 def get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario):
-
     result = pd.DataFrame()
 
-    kpi = [feature for feature in opt_irf.model.names if feature in resilience_scenario[ResilienceScenarioSets.kpi.value]][0]
+    kpi = \
+    [feature for feature in opt_irf.model.names if feature in resilience_scenario[ResilienceScenarioSets.kpi.value]][0]
     kpi_index = opt_irf.model.names.index(kpi)
-
 
     for feature_index, feature in enumerate(opt_irf.model.names):
         if feature != kpi:
@@ -217,17 +165,34 @@ def get_opt_model(all_diagnostics, all_models):
 
 
 def get_irf_analysis(opt_model, forecast_horizon):
-
-    horizon_max = int(round(opt_model.nobs * forecast_horizon, 0))
     try:
-        irf_results_local = opt_model.irf(horizon_max)
+        irf_results_local = opt_model.irf(forecast_horizon)
         return irf_results_local
     except:
         return print("IRAnalysis failed!")
 
 
-def rescale_response_based_on_their_standard_deviation(irf_values, shocks):
+def rescale_response_values_disruption_based(irf_values, feature_impulse_shocks, disruption_df):
+    irf_values_scaled = pd.DataFrame()
+    for feature, disruptions in disruption_df.groupby(Disruption.feature.value):
+        for disruption_moment, disruption_record in disruptions.iterrows():
+            standard_deviation = feature_impulse_shocks[feature]
+            severity = disruption_record[Disruption.severity.value]
+            shock = standard_deviation * severity
+            # TODO: decide how to set irf values: with or without avg. values
+            # mean_value = disruption_record[Disruption.feature_mean.value]
+            # irf_values_rescaled = irf_values.loc[feature] * shock + mean_value
+            irf_values_rescaled = irf_values.loc[feature] * shock
+            irf_values_rescaled[Disruption.disruption_moment.value] = disruption_moment
+            irf_values_scaled = pd.concat([irf_values_scaled, irf_values_rescaled], axis=1)
 
+    irf_values_scaled = irf_values_scaled.transpose()
+    irf_values_scaled = irf_values_scaled.set_index([Disruption.disruption_moment.value, irf_values_scaled.index])
+
+    return irf_values_scaled
+
+
+def rescale_response_values(irf_values, shocks):
     irf_values_scaled = pd.DataFrame()
 
     for feature, values in irf_values.iterrows():
@@ -239,22 +204,35 @@ def rescale_response_based_on_their_standard_deviation(irf_values, shocks):
 
     return irf_values_scaled
 
+
 def get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario):
-    result_df = pd.DataFrame()
+    result_df_all = pd.DataFrame()
 
     for feature, response_values in irf_values_scaled.iterrows():
         deviation_periods = [i for i, v in enumerate(response_values.values) if abs(v) > tol_deviation]
-        time_to_impact = deviation_periods[0]
-        recovery_moment = deviation_periods[-1]
-        recovery_time = recovery_moment - time_to_impact + 1
-        max_deviation_index, max_deviation_value = max(enumerate(response_values.values), key=lambda x: abs(x[1]))
-        max_impact = max_deviation_value
-        max_impact_moment = max_deviation_index
-        cum_loss = response_values[deviation_periods].cumsum().iloc[-1]
+        if deviation_periods:
+            time_to_impact = deviation_periods[0]
+            recovery_moment = deviation_periods[-1]
+            recovery_time = recovery_moment - time_to_impact + 1
+            max_deviation_index, max_deviation_value = max(enumerate(response_values.values), key=lambda x: abs(x[1]))
+            max_impact = max_deviation_value
+            max_impact_moment = max_deviation_index
+            cum_loss = response_values[deviation_periods].cumsum().iloc[-1]
+        else:
+            time_to_impact = 0
+            recovery_moment = 0
+            recovery_time = 0
+            max_impact = 0
+            max_impact_moment = 0
+            cum_loss = 0
 
         result = {}
         result[IRAfields.tol_deviation.value] = tol_deviation
-        result[IRAfields.feature_impulse.value] = feature
+        if isinstance(feature, str):
+            result[IRAfields.feature_impulse.value] = str(feature)
+        else:
+            result[IRAfields.feature_impulse.value] = str(feature[1])
+            result[IRAfields.feature_impulse_moment.value] = str(feature[0])
         result[IRAfields.feature_response.value] = list(resilience_scenario[ResilienceScenarioSets.kpi.value])[0]
         result[IRAfields.time_to_impact.value] = time_to_impact
         result[IRAfields.time_to_recovery.value] = recovery_moment
@@ -262,18 +240,18 @@ def get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario
         result[IRAfields.max_impact.value] = max_impact
         result[IRAfields.max_impact_moment.value] = max_impact_moment
         result[IRAfields.cum_loss.value] = cum_loss
-        result_df = pd.concat([result_df, pd.DataFrame(result, index=[0])], ignore_index=True)
+        result_df = pd.DataFrame(result, index=[feature])
+        result_df_all = pd.concat([result_df_all, result_df], ignore_index=False)
 
-    return result_df
-
+    return result_df_all
 
 
 def set_feature_impulse_shocks(opt_model):
-
     feature_shocks = np.sqrt(np.diag(opt_model.sigma_u)) * 2
     feature_names = opt_model.names
     results = dict(zip(feature_names, feature_shocks))
     return results
+
 
 def irf_resilience_analysis_standard(resilience_scenario,
                                      all_diagnostics,
@@ -283,19 +261,17 @@ def irf_resilience_analysis_standard(resilience_scenario,
     # TODO: optimal choice for the forecast horizon?
     # TODO: how to specify the tol_deviation?
 
-    data_with_resilience_results = pd.DataFrame()
     opt_model = get_opt_model(all_diagnostics, all_models)
-    opt_irf = get_irf_analysis(opt_model, forecast_horizon)
+    forecast_horizon_max = int(round(opt_model.nobs * forecast_horizon, 0))
+    opt_irf = get_irf_analysis(opt_model, forecast_horizon_max)
     irf_values = get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario)
     feature_impulse_shocks = set_feature_impulse_shocks(opt_model)
-    irf_values_scaled = rescale_response_based_on_their_standard_deviation(irf_values, feature_impulse_shocks)
+    irf_values_scaled = rescale_response_values(irf_values, feature_impulse_shocks)
     tol_deviation = get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level)
     resilience_measures = get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario)
     report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
 
     return report
-
-
 
 
 def save_results(irf_results):
@@ -312,65 +288,95 @@ def save_results(irf_results):
 
 
 def make_model_prediction(model_fitted, disruptions, data_clean_train, data_clean_test):
-
     results = []
     feature_list = [feature for feature in disruptions.keys() if feature != config.KPI]
     for feature, disruption in disruptions.items():
         if feature in feature_list and not disruption.empty:
             for time_stamp, record in disruption.iterrows():
-
                 # get timestamp (index)
                 idx = data_clean_train.index.get_indexer([time_stamp], method='nearest')[0] + 1
 
                 # Make predictions
                 lag_order = model_fitted.k_ar  # lag order of the model
-                forecast_values = model_fitted.forecast(data_clean_train.values[idx-lag_order:idx], steps=1)
+                forecast_values = model_fitted.forecast(data_clean_train.values[idx - lag_order:idx], steps=1)
                 forecast = pd.Series(dict(zip(data_clean_train.columns.to_list(), forecast_values[0].tolist())))
                 actual = data_clean_train.iloc[idx]
                 mae = mean_absolute_error([actual[config.KPI]], [forecast[config.KPI]])
                 results.append([feature, record[feature], record.severity, mae])
 
-    results_df = pd.DataFrame(results, columns=[Disruption.feature.value, 'disruption', Disruption.severity.value, 'mae'])
+    results_df = pd.DataFrame(results,
+                              columns=[Disruption.feature.value, 'disruption', Disruption.severity.value, 'mae'])
 
     return results_df
 
+def calculate_mae(results):
 
-def accuracy_comparison(irf_calculated, irf_actual):
+    # Filter columns that contain the specified prefix
+    resilience_measures = [IRAfields.time_to_impact.value,
+                           IRAfields.recovery_time.value,
+                           IRAfields.max_impact.value,
+                           IRAfields.cum_loss.value]
+    for measure in resilience_measures:
+        relevant_measures = results.filter(like=measure, axis=1)
+        detect = relevant_measures.filter(like=SuffixEvaluation.detected.value, axis=1)
+        actual = relevant_measures.filter(like=SuffixEvaluation.actual.value, axis=1)
+        results[measure+'_MAE'] = detect.values- actual.values
 
-    columns = [Disruption.feature.value, Disruption.size.value, 'impact_delay', 'impact_max', 'impact_recovery', 'cum_effect']
-    irf_calculated_scope = irf_calculated[columns].copy(deep=True)
 
-    columns = [Disruption.size.value, Disruption.severity.value, Disruption.feature.value,
-               'actual_impact_delay', 'actual_impact_max',  'actual_impact_recovery', 'actual_cum_effect']
-    irf_actual = irf_actual[columns].copy(deep=True)
-    merged_df = pd.merge(irf_actual, irf_calculated_scope, how='left', on=[Disruption.feature.value, Disruption.size.value])
+    results_avg_MAE = {}
+    relevant_measures = results.filter(like='_MAE', axis=1)
+    for measure_mai in relevant_measures.columns:
+        results_avg_MAE[measure_mai + '_MAE_avg'] = round(np.abs(relevant_measures[measure_mai]).mean(),4)
 
-    # calculate mean average error for each disruption
-    merged_df = merged_df.dropna(
-        subset=['impact_delay', 'actual_impact_delay', 'cum_effect', 'actual_cum_effect', 'impact_max',
-                'actual_impact_max', 'impact_recovery', 'actual_impact_recovery'])
+    return results_avg_MAE
 
-    merged_df['delta_delay'] = merged_df['actual_impact_delay'] - merged_df['impact_delay']
-    merged_df['delta_max'] = merged_df['impact_max'] - merged_df['actual_impact_max']
-    merged_df['delta_recovery'] = merged_df['impact_recovery'] - merged_df['actual_impact_recovery']
-    merged_df['delta_cum_effect'] = merged_df['cum_effect'] - merged_df['actual_cum_effect']
 
-    mae_delta_delay = np.abs(merged_df['delta_delay']).mean()
-    mae_delta_max = np.abs(merged_df['delta_max']).mean()
-    mae_delta_recovery = np.abs(merged_df['delta_recovery']).mean()
-    mae_delta_cum_effect = np.abs(merged_df['delta_cum_effect']).mean()
+def accuracy_comparison(irf_calculated, irf_actual, all_diagnostics, all_models, resilience_scenario):
+    disruption_df = get_detected_disruptions(all_diagnostics, all_models, resilience_scenario)
 
-    results = {'mae_delta_delay': mae_delta_delay,
-               'mae_delta_max': mae_delta_max,
-               'mae_delta_recovery': mae_delta_recovery,
-               'mae_delta_cum_effect': mae_delta_cum_effect}
+    results = disruption_df.copy(deep=True)
+    results.reset_index(inplace=True)
+    results.loc[:, 'id'] = results[Disruption.disruption_moment.value].astype(str) + '+' + results[Disruption.feature.value]
 
+
+    # Prepare detected resilience
+    eval_columns = [Diagnostics.log_name.value,
+                    # 'window',
+                    # 'model_id'
+                    # 'tol_level',
+                    Disruption.disruption_moment.value,
+                    Disruption.feature.value,
+                    IRAfields.tol_deviation.value,
+                    IRAfields.tol_deviation.value,
+                    IRAfields.time_to_impact.value,
+                    IRAfields.recovery_time.value,
+                    IRAfields.max_impact.value,
+                    IRAfields.cum_loss.value]
+    detected = irf_calculated[eval_columns].copy(deep=True)
+    detected.loc[:, 'id'] = detected[Disruption.disruption_moment.value].astype(str) + '+' + detected[Disruption.feature.value]
+
+    # merge results with calculated
+    results = pd.merge(results, detected, how='left', on='id')
+
+
+    # Prepare actual resilience
+    actual = irf_actual.copy(deep=True)
+    actual.loc[:, 'id'] = actual[Disruption.disruption_moment.value].astype(str) + '+' + actual[Disruption.feature.value]
+    eval_columns = ['id',
+                     IRAfields.time_to_impact.value,
+                     IRAfields.recovery_time.value,
+                     IRAfields.max_impact.value,
+                     IRAfields.cum_loss.value]
+    actual = actual[eval_columns]
+
+    # Merge results with actual
+    suffix = (SuffixEvaluation.detected.value, SuffixEvaluation.actual.value)
+    results = pd.merge(results, actual, how='left', on='id', suffixes=suffix)
 
     return results
 
 
 def calculate_time_series(log_path, window, resilience_scenario):
-
     log_object = util.try_to_load_log_object(log_path, window, resilience_scenario)
     if log_object is None:
         log_object = fc.EventLogClass(log_path, window, resilience_scenario)
@@ -380,7 +386,6 @@ def calculate_time_series(log_path, window, resilience_scenario):
 
 
 def approach(setting):
-
     # Extract settings
     log_path, window, percentiles, trends, resilience_scenario = setting
 
@@ -419,77 +424,105 @@ def approach(setting):
     # Conduct IRF for resilience analysis
     if opt_model_found:
         irf_results = irf_resilience_analysis_standard(resilience_scenario, all_diagnostics, all_models)
-        irf_results_eval_predicted = irf_resilience_analysis_disruption(resilience_scenario, all_diagnostics, all_models)
+
+        irf_results_eval_predicted = irf_resilience_analysis_disruption(resilience_scenario, all_diagnostics,
+                                                                        all_models)
         irf_results_eval_actual = get_actual_response(resilience_scenario, all_diagnostics, all_models)
-        evaluation = accuracy_comparison(irf_results_eval_predicted, irf_results_eval_actual)
+        evaluation = accuracy_comparison(irf_results_eval_predicted, irf_results_eval_actual, all_diagnostics, all_models, resilience_scenario)
+        evaluation_mae = calculate_mae(evaluation)
+        evaluation_mae[Diagnostics.log_name.value] = log_path.name
+        evaluation_mae_df = pd.DataFrame(evaluation_mae, index=[log_path.name])
     else:
         irf_results = pd.DataFrame()
+        evaluation_mae_df = pd.DataFrame()
 
-    return irf_results
+    return evaluation_mae_df
 
 
-def get_resilience_measures_from_actual_data(kpi_df,  feature, time_stamp):
+def get_resilience_measures_from_actual_data(kpi_df, feature, time_stamp):
     data_row = {}
     values = kpi_df.values
     tolerance = 0.1
-    values_over_tol_level = [h for h, v in enumerate(values) if (v >= 0 and v >= tolerance) or (v < 0 and v < tolerance)]
+    values_over_tol_level = [h for h, v in enumerate(values) if
+                             (v >= 0 and v >= tolerance) or (v < 0 and v < tolerance)]
     if values_over_tol_level:
         data_row['actual_impact_delay'] = values_over_tol_level[0]
         data_row['actual_impact_max'] = np.max(values[values_over_tol_level])
         data_row['actual_impact_recovery_moment'] = values_over_tol_level[-1]
-        data_row['actual_impact_recovery'] = data_row['actual_impact_recovery_moment'] - data_row['actual_impact_delay'] + 1
+        data_row['actual_impact_recovery'] = data_row['actual_impact_recovery_moment'] - data_row[
+            'actual_impact_delay'] + 1
         data_row['actual_cum_effect'] = values[values_over_tol_level].cumsum()[-1]
     else:
         data_row['actual_impact_delay'] = 0
         data_row['actual_impact_max'] = 0
-        data_row['actual_impact_recovery_moment'] =0
+        data_row['actual_impact_recovery_moment'] = 0
         data_row['actual_impact_recovery'] = 0
         data_row['actual_cum_effect'] = 0
 
     data_row[Disruption.feature.value] = feature
-    data_row['time'] = time_stamp
+    data_row[Disruption.disruption_moment.value] = time_stamp
 
     data_row_df = pd.DataFrame.from_dict([data_row])
     data_row_df = data_row_df.set_index('time')
     return data_row_df
 
 
-def get_actual_response(resilience_scenario, all_diagnostics, all_models):
-
-    # Select optimal model, its diagnostics and id, and corresponding disruptions
+def get_train_and_test_data_splits(all_diagnostics, all_models):
     opt_model_diagnostics = all_diagnostics[all_diagnostics.optimal == 'yes'].copy(deep=True)
     opt_model_id = opt_model_diagnostics.model_id.to_list()
-    opt_model = [item[1] for item in all_models if item[0] == opt_model_id[0]][0]
-    disruption_df = [item[2] for item in all_models if item[0] == opt_model_id[0]][0]
-    kpi = list(resilience_scenario[ResilienceScenarioSets.kpi.value])[0]
-    disruption_df = disruption_df[disruption_df[Disruption.feature.value] != kpi]
     data_clean_train = [item[3] for item in all_models if item[0] == opt_model_id[0]][0]
     data_clean_test = [item[4] for item in all_models if item[0] == opt_model_id[0]][0]
 
-    # Preprocess KPI data
-    kpi = list(resilience_scenario[ResilienceScenarioSets.kpi.value])[0]
+    return data_clean_train, data_clean_test
+
+
+def extract_and_normalize_actual_kpi_values(data_clean_train, kpi, feature, disruption_moment, opt_model):
+    # TODO: align on this calculations for ACTUAL KPI VALUES
+    forecast_horizon_max = opt_model.k_ar * 3
+    past_horizon = forecast_horizon_max * 2
+
     kpi_values = data_clean_train[kpi]
-    kpi_values_mean = kpi_values.mean()
-    kpi_values_norm = kpi_values - kpi_values_mean
+    idx = data_clean_train.index.get_indexer([disruption_moment], method='nearest')[0] + 1
+    past_interval = max(0, idx - past_horizon)
+    kpi_values_mean = kpi_values[past_interval:idx].mean()
+    future_interval = min(idx + forecast_horizon_max, len(kpi_values))
+    kpi_values_forecast = kpi_values[idx:future_interval]
+    kpi_values_norm = kpi_values_forecast - kpi_values_mean
+    kpi_values_norm.name = feature
+    kpi_values_norm_df = kpi_values_norm.to_frame().reset_index(drop=True).transpose()
+    #kpi_values_norm_df[Disruption.feature.value] = feature
+    kpi_values_norm_df[Disruption.disruption_moment.value] = disruption_moment
+    kpi_values_norm_df.set_index([Disruption.disruption_moment.value, kpi_values_norm_df.index], inplace=True)
 
-    # Considered kpi horizon
-    lag_order = opt_model.k_ar  # lag order of the model
-    horizon = lag_order * 3
+    return kpi_values_norm_df
 
-    results_df = pd.DataFrame()
+
+def get_actual_response(resilience_scenario, all_diagnostics, all_models, tol_level: float = 0.01):
+    kpi = list(resilience_scenario[ResilienceScenarioSets.kpi.value])[0]
+    # Updated version
+    opt_model = get_opt_model(all_diagnostics, all_models)
+    disruption_df = get_detected_disruptions(all_diagnostics, all_models, resilience_scenario)
+    data_clean_train, data_clean_test = get_train_and_test_data_splits(all_diagnostics, all_models)
+
+    # Get KPI tolerated deviation
+    feature_impulse_shocks = set_feature_impulse_shocks(opt_model)
+    tol_deviation = get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level)
+
+    report_all = pd.DataFrame()
     for feature, disruption_data in disruption_df.groupby(Disruption.feature.value):
         for disruption_moment, disruption_record in disruption_data.iterrows():
-            idx = data_clean_train.index.get_indexer([disruption_moment], method='nearest')[0] + 1
-            actual_kpi = kpi_values_norm.iloc[idx:idx+horizon]
-            actuals_df = get_resilience_measures_from_actual_data(actual_kpi, feature, disruption_moment)
-            results_df = pd.concat([results_df, actuals_df])
+            actuals_df = extract_and_normalize_actual_kpi_values(data_clean_train,
+                                                                 kpi,
+                                                                 feature,
+                                                                 disruption_moment,
+                                                                 opt_model)
 
-    disruption_df = disruption_df.reset_index()
-    results_df = results_df.reset_index()
-    merged_df = pd.merge(disruption_df, results_df, how='left', on=[Disruption.feature.value, 'time'])
-    merged_df = merged_df.set_index('time')
+            resilience_measures = get_resilience_measure(actuals_df, tol_deviation, resilience_scenario)
 
-    return merged_df
+            report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
+            report_all = pd.concat([report_all, report])
+
+    return report_all
 
 
 def paths_to_logs(path_to_log):
@@ -502,7 +535,6 @@ def paths_to_logs(path_to_log):
 
 
 def creat_settings(log_paths, configurations, resilience_scenario):
-
     settings = []
     for path in log_paths:
         for window in configurations[ConfigurationNames.window.value]:
@@ -514,10 +546,7 @@ def creat_settings(log_paths, configurations, resilience_scenario):
     return settings
 
 
-
-
 def define_resilience_scenario(f_performance, f_disruption, f_additional):
-
     f_kpi = util.process_argument(f_performance, default=config.f_performance)
     f_disr = util.process_argument(f_disruption, default=config.f_disruption)
     f_add = util.process_argument(f_additional, default=config.f_additional)
@@ -537,12 +566,12 @@ def set_approach_configuration(windows=config.WINDOWS,
     configurations[ConfigurationNames.trend.value] = var_trends
     return configurations
 
-def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None):
 
+def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None):
     all_results = pd.DataFrame()
 
     # Set approach configurations
-    configurations = set_approach_configuration(windows=['W'])
+    configurations = set_approach_configuration()
     # Set approach input: resilience scenario and paths to logs
     resilience_scenario = define_resilience_scenario(f_perf, f_disr, f_add)
     # Set approach input: paths to logs
@@ -551,9 +580,9 @@ def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None):
     settings = creat_settings(log_paths, configurations, resilience_scenario)
 
     for setting in settings:
-        if setting[0].name == 'bpic_15_municipality_1.xes':
-            results = approach(setting)
-            all_results = pd.concat([all_results, results], ignore_index=True)
+        #if setting[0].name == 'bpic_15_municipality_1.xes':
+        results = approach(setting)
+        all_results = pd.concat([all_results, results], ignore_index=True)
 
     save_results(all_results)
 
@@ -561,9 +590,9 @@ def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None):
 
 
 def multi_processing():
-
     # TODO: write a function for multiprocessing
     return None
+
 
 if __name__ == "__main__":
     # Timing: start
