@@ -15,17 +15,50 @@ from typing import Optional
 import numpy as np
 import time
 from copy import deepcopy
+from packages.axillary_classes import Disruption, ResilienceScenarioSets
 from packages import visualization as visual
 from pm4py.algo.filtering.log.end_activities import end_activities_filter
 from pm4py.algo.filtering.log.start_activities import start_activities_filter
 from pm4py.statistics.start_activities.common import get as start_activities_common
 from pm4py.statistics.end_activities.common import get as end_activities_common
 import itertools
-from collections import defaultdict
 import matplotlib.pyplot as plt
 
 
+def parse_arguments():
+    # Check if the number of arguments is between 2 and 5
+    if not (1 <= len(sys.argv) <= 5):
+        print("Usage: python my_script.py path_to_log [kpi] [disruptions] [additional_features]")
+        sys.exit(1)
+
+    # Assign default values to variables
+    path_to_log, f_kpi, f_disr, f_add = [None] * 4
+
+    # Iterate over the provided arguments and assign them to variables
+    for i, arg in enumerate(sys.argv[1:], start=1):
+        if i == 1:
+            path_to_log = arg
+        elif i == 2:
+            f_kpi = arg
+        elif i == 3:
+            f_disr = arg
+        elif i == 4:
+            f_add = arg
+
+    return path_to_log, f_kpi, f_disr, f_add
+
+
+
+
+################################################################
+################################################################
+################################################################
+
+
+
 def detect_actual_disruption(data, significance: int = 3):
+
+    # TODO: what is the significance level to be used for disruption detection?
     # significance defines a threshold, e.g., 2 standard deviations
     visual.plot_process_features(data)
 
@@ -36,7 +69,6 @@ def detect_actual_disruption(data, significance: int = 3):
         z_scores = stats.zscore(data[feature])
         # Identify significant outliers
         outliers = (z_scores > significance) | (z_scores < -significance)
-
         # Plot
         if config.PLOTTING:
             plt.plot(z_scores)
@@ -48,8 +80,8 @@ def detect_actual_disruption(data, significance: int = 3):
         # Filter DataFrame to get rows with significant outliers
         outlier_df = data.loc[outliers][feature].to_frame()
         outlier_df = outlier_df.rename(columns={feature: 'value'})
-        outlier_df['severity'] = z_scores[outliers]
-        outlier_df['impulse_feature'] = feature
+        outlier_df[Disruption.severity.value] = z_scores[outliers]
+        outlier_df[Disruption.feature.value] = feature
         descriptions = pd.concat([descriptions, outlier_df])
 
     return descriptions
@@ -79,6 +111,7 @@ def get_sign(num):
 
 
 def split_data(log_object, data, split_par: int = config.SPLIT_PAR):
+    # TODO: improve train-test split
     trace_start_moments = [trace[0][config.DEFAULT_TIMESTAMP_ATTR] for trace in log_object.log]
     total_traces = len(trace_start_moments)
     split_trace_moment = trace_start_moments[int(split_par * total_traces)]
@@ -91,7 +124,7 @@ def split_data(log_object, data, split_par: int = config.SPLIT_PAR):
 def calc_feature_combination_pairs(data_clean_train, resilience_scenario, option: False):
     features = list(data_clean_train.columns)
     features.sort()
-    KPI = list(resilience_scenario['kpi'])[0]
+    KPI = list(resilience_scenario[ResilienceScenarioSets.kpi.value])[0]
     feature_combinations = []
 
     if option:
@@ -107,9 +140,9 @@ def calc_feature_combination_pairs(data_clean_train, resilience_scenario, option
     return feature_combinations
 
 def generate_feature_combinations(resilience_scenario, only_base=False):
-    kpi_values = list(resilience_scenario['kpi'])
-    f_disr_values = list(resilience_scenario['f_disr'])
-    f_add_values = list(resilience_scenario['f_add'])
+    kpi_values = list(resilience_scenario[ResilienceScenarioSets.kpi.value])
+    f_disr_values = list(resilience_scenario[ResilienceScenarioSets.f_disruptions.value])
+    f_add_values = list(resilience_scenario[ResilienceScenarioSets.f_additionals.value])
 
     combinations = []
     if only_base:
@@ -159,7 +192,8 @@ class ExecutionTiming:
 def create_path_to_interim_file(log_path, window: str, resilience_scenario: dict):
     all_features = [value for nested_values in resilience_scenario.values() for value in nested_values]
     all_features.sort()
-    file_name = f'log_object_{log_path.name[:-4]}_{window}_var_{len(all_features)}_{"_".join(all_features)}'
+    #file_name = f'log_object_{log_path.name[:-4]}_{window}_var_{len(all_features)}_{"_".join(all_features)}'
+    file_name = f'log_object_{log_path.name[:-4]}_{window}'
     file_path = Path(config.INTERIM_CALC_DIR) / f"{file_name}.pkl"
     return file_path
 
@@ -186,7 +220,6 @@ def try_to_load_log_object(log_path, window: str, resilience_scenario: dict) -> 
     - log_object: The loaded log object if the file exists, None otherwise.
     """
     log_object = None
-
     if config.INTERIM_CALC == 'on':
         file_path = create_path_to_interim_file(log_path, window, resilience_scenario)
         if file_path.exists():
@@ -265,14 +298,15 @@ def select_case_end_activity(log, decreasing_factor=0):
     return ea_list_focus
 
 
-def wucd_detection_phase(log_object, data, q_level: float = config.PERCENTILE):
+def remove_workup_and_cool_down_phases(data, q_level: float = config.PERCENTILE):
     # select active cases without zeros
-    wucd_act_c = log_object.act_c
-    data_without_zeros = wucd_act_c[wucd_act_c.act_c >= 2]
+    data_without_zeros = data.act_c[data.act_c >= 2].to_frame()
+    # TODO: sometimes there are period without or with only one trace that makes sense to ignore
+    #data_without_zeros = wucd_act_c[wucd_act_c > 0]
 
     # warm-up detection based on active cases
     cut_value = np.quantile(data_without_zeros, q_level)
-    in_scope_windows = [idx for idx, val in enumerate(wucd_act_c.act_c) if val > cut_value]
+    in_scope_windows = [idx for idx, val in enumerate(data.act_c) if val > cut_value]
     warm_up_cut_window = in_scope_windows[0]
     # cool-down detection based on active cases
     cool_down_cut_window = in_scope_windows[-1]
@@ -280,7 +314,7 @@ def wucd_detection_phase(log_object, data, q_level: float = config.PERCENTILE):
     new_len = len(data[warm_up_cut_window:cool_down_cut_window])
     print(f"Warm up and cool-down detection step: removed {len(data) - new_len} from {len(data)} "
           f"(wu: {warm_up_cut_window}, cd: {len(data) - cool_down_cut_window}). "
-          f"Setting: cut-off {q_level}, windowing {log_object.step_freq}")
+          f"Setting: cut-off {q_level}")
     print()
     result = data[warm_up_cut_window:cool_down_cut_window]
 
@@ -401,27 +435,7 @@ def case_and_event_attributes_names(log):
     return all_case_attr, all_event_attr
 
 
-def parse_arguments():
-    # Check if the number of arguments is between 2 and 5
-    if not (1 <= len(sys.argv) <= 5):
-        print("Usage: python my_script.py path_to_log [kpi] [disruptions] [additional_features]")
-        sys.exit(1)
 
-    # Assign default values to variables
-    path_to_log, f_kpi, f_disr, f_add = [None] * 4
-
-    # Iterate over the provided arguments and assign them to variables
-    for i, arg in enumerate(sys.argv[1:], start=1):
-        if i == 1:
-            path_to_log = arg
-        elif i == 2:
-            f_kpi = arg
-        elif i == 3:
-            f_disr = arg
-        elif i == 4:
-            f_add = arg
-
-    return path_to_log, f_kpi, f_disr, f_add
 
 
 
