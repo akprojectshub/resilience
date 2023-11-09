@@ -27,10 +27,9 @@ import matplotlib.pyplot as plt
 
 def detect_actual_disruption(data, significance: int = 3):
     # significance defines a threshold, e.g., 2 standard deviations
-
     visual.plot_process_features(data)
 
-    descriptions = defaultdict(pd.DataFrame)
+    descriptions = pd.DataFrame()
     features = data.columns.values.tolist()
     for feature in features:
         # Calculate Z-scores
@@ -48,11 +47,35 @@ def detect_actual_disruption(data, significance: int = 3):
 
         # Filter DataFrame to get rows with significant outliers
         outlier_df = data.loc[outliers][feature].to_frame()
-        #outlier_df = pd.merge(outlier_df, z_scores[outliers].to_frame(), left_index=True, right_index=True, how='left')
+        outlier_df = outlier_df.rename(columns={feature: 'value'})
         outlier_df['severity'] = z_scores[outliers]
-        descriptions[feature] = outlier_df
+        outlier_df['impulse_feature'] = feature
+        descriptions = pd.concat([descriptions, outlier_df])
 
     return descriptions
+
+
+def reorder_columns(df):
+    # Separate columns by data type
+    string_columns = [col for col in df.columns if isinstance(col, str)]
+    integer_columns = [col for col in df.columns if isinstance(col, int)]
+
+    # Reorder columns
+    new_order = string_columns + integer_columns
+
+    # Update DataFrame with the new order
+    df = df[new_order]
+
+    return df
+
+
+def get_sign(num):
+    if num > 0:
+        return 'increase'
+    elif num < 0:
+        return 'decrease'
+    else:
+        return 0
 
 
 def split_data(log_object, data, split_par: int = config.SPLIT_PAR):
