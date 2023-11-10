@@ -75,7 +75,6 @@ def model_diagnostic_plot(data_initial, data, data_opt, model_opt, plot_show: st
     else:
         plt.close()
 
-    # TODO:
     coefficient = model_opt.summary()
     with open(f"{config.DEFAULT_OUTPUT_DIR}/{config.FILE_NAME}_model_summary.txt", "w") as text_file:
         text_file.write(str(coefficient))

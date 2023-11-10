@@ -212,7 +212,7 @@ def save_log_object_to_interim_folder(log_object, log_path, window, resilience_s
 
     return None
 
-def try_to_load_log_object(log_path, window: str, resilience_scenario: dict) -> Optional[object]:
+def try_to_load_log_object(log_path, window: str, resilience_scenario: dict):
     """
     Load data from a pickled file if it exists.
 
@@ -229,7 +229,7 @@ def try_to_load_log_object(log_path, window: str, resilience_scenario: dict) -> 
         if file_path.exists():
             with file_path.open('rb') as file:
                 log_object = pickle.load(file)
-                print("Interim data for the log object is used")
+            print("Interim data for the log object is used")
 
     return log_object
 
