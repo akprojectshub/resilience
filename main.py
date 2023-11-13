@@ -6,6 +6,7 @@ from statsmodels.tsa.api import VAR
 from packages import utilities as util
 from packages import configurations as config
 from packages.diagnostics import model_diagnostics
+from packages  import visualization as visual
 from sklearn.metrics import mean_absolute_error
 from packages.axillary_classes import ConfigurationNames, ResilienceScenarioSets, Disruption, Diagnostics
 from packages.impulse_response_analysis import resilience_analysis_standard
@@ -13,49 +14,6 @@ from packages.impulse_response_evaluation import resilience_analysis_disruption,
     get_actual_response, calculate_mae, accuracy_comparison
 from packages.feature_calc import EventLogClass
 
-
-def config_setup(experiment: int = 0):
-    if experiment == 1:
-        import evaluation.experiment_setups.experiment_1_setup as EXP_1
-        config.FEATURES_P = EXP_1.FEATURES_P
-        config.FEATURES_D = EXP_1.FEATURES_D
-        config.FEATURES_A = EXP_1.FEATURES_A
-        config.PERCENTILES = [EXP_1.SETUP[config.FILE_NAME[-1]][0]]
-        config.WINDOWS = [EXP_1.SETUP[config.FILE_NAME[-1]][1]]
-        config.TRENDS = [EXP_1.SETUP[config.FILE_NAME[-1]][2]]
-
-    elif experiment == 2:
-        import evaluation.experiment_setups.experiment_2_setup as EXP_2
-        config.FEATURES_P = EXP_2.FEATURES_P
-        config.FEATURES_D = EXP_2.FEATURES_D
-        config.FEATURES_A = EXP_2.FEATURES_A
-        config.PERCENTILES = [EXP_2.SETUP[config.FILE_NAME[-1]][0]]
-        config.WINDOWS = [EXP_2.SETUP[config.FILE_NAME[-1]][1]]
-        config.TRENDS = [EXP_2.SETUP[config.FILE_NAME[-1]][2]]
-        config.EXPERIMENT_2_case_types = EXP_2.CASE_TYPES
-    else:
-        print("Default approach execution")
-
-    F_P = config.FEATURES_P
-    F_D = config.FEATURES_D
-    F_A = config.FEATURES_A
-    config.RESILIENCE_SCENARIO = {**F_D, **F_A, **F_P}
-
-    config.KPI = [i for i, v in config.RESILIENCE_SCENARIO.items() if v[-1] == ResilienceScenarioSets.kpi.value][0]
-
-    return None
-
-
-def experiment_2_most_common_case_type_selection(data_clean, log_name):
-    feature_relevant = data_clean.columns.to_list()
-    if config.EXPERIMENT == 2:
-        M_ID = log_name[-5]
-        feature_relevant = config.EXPERIMENT_2_case_types[M_ID]
-        feature_relevant.append(config.KPI)
-    else:
-        pass
-
-    return feature_relevant
 
 
 def model_adequacy_check(all_diagnostics):
@@ -99,29 +57,6 @@ def save_results(irf_results):
         irf_results.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/results_resilience.csv', index=False)
         # all_diagnostics.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/results_diagnostics.csv', index=False)
     return None
-
-
-def make_model_prediction(model_fitted, disruptions, data_clean_train, data_clean_test):
-    results = []
-    feature_list = [feature for feature in disruptions.keys() if feature != config.KPI]
-    for feature, disruption in disruptions.items():
-        if feature in feature_list and not disruption.empty:
-            for time_stamp, record in disruption.iterrows():
-                # get timestamp (index)
-                idx = data_clean_train.index.get_indexer([time_stamp], method='nearest')[0] + 1
-
-                # Make predictions
-                lag_order = model_fitted.k_ar  # lag order of the model
-                forecast_values = model_fitted.forecast(data_clean_train.values[idx - lag_order:idx], steps=1)
-                forecast = pd.Series(dict(zip(data_clean_train.columns.to_list(), forecast_values[0].tolist())))
-                actual = data_clean_train.iloc[idx]
-                mae = mean_absolute_error([actual[config.KPI]], [forecast[config.KPI]])
-                results.append([feature, record[feature], record.severity, mae])
-
-    results_df = pd.DataFrame(results,
-                              columns=[Disruption.feature.value, 'disruption', Disruption.severity.value, 'mae'])
-
-    return results_df
 
 
 def calculate_time_series(log_path, window, resilience_scenario):
@@ -296,8 +231,8 @@ if __name__ == "__main__":
     # Parse arguments
     path_to_log, f_kpi, f_disr, f_add = util.parse_arguments()
     # Call the main function with the collected arguments
-    main(path_to_log, f_kpi, f_disr, f_add)
-
+    #main(path_to_log, f_kpi, f_disr, f_add)
+    analysis_of_disruptions(path_to_log, f_kpi, f_disr, f_add)
     timing.report()
     # Close the program
     sys.exit()
