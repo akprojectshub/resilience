@@ -261,6 +261,34 @@ def multi_processing():
     return None
 
 
+def analysis_of_disruptions(path_to_log, f_perf, f_disr, f_add):
+    # Set approach configurations
+    configurations = set_approach_configuration()
+    # Set approach input: resilience scenario and paths to logs
+    resilience_scenario = define_resilience_scenario(f_perf, f_disr, f_add)
+    # Set approach input: paths to logs
+    log_paths = paths_to_logs(path_to_log)
+    # create approach arguments
+    settings = creat_settings(log_paths, configurations, resilience_scenario)
+
+    for setting in settings:
+        # Extract settings
+        log_path, window, percentiles, trends, resilience_scenario = setting
+        # Calculated time series for all features in the resilience scenario
+        data_object = calculate_time_series(log_path, window, resilience_scenario)
+        # Clean-up data
+        data_clean = util.data_clean_up(data_object.metrics_df)
+        for percentile in percentiles:
+            data = util.remove_workup_and_cool_down_phases(data_clean, q_level=percentile)
+            data_clean_train, data_clean_test = util.split_data(data_object, data)
+            disruptions = util.detect_actual_disruption(data)
+            visual.plot_process_features_and_disruption_thresholds(data, log_path, window, percentile, significance=2)
+        #visual.plot_process_features(data_clean)
+        #visual.plot_process_features(data_clean)
+
+    return None
+
+
 if __name__ == "__main__":
     # Timing: start
     timing = util.ExecutionTiming()
