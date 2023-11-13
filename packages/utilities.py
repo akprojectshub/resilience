@@ -203,7 +203,7 @@ def create_path_to_interim_file(log_path, window: str, resilience_scenario: dict
 
 
 def save_log_object_to_interim_folder(log_object, log_path, window, resilience_scenario):
-    if config.INTERIM_CALC == 'on':
+    if config.INTERIM_CALC:
         file_path = create_path_to_interim_file(log_path, window, resilience_scenario)
         file_path = Path(file_path)
         with file_path.open('wb') as file:
@@ -224,7 +224,7 @@ def try_to_load_log_object(log_path, window: str, resilience_scenario: dict):
     - log_object: The loaded log object if the file exists, None otherwise.
     """
     log_object = None
-    if config.INTERIM_CALC == 'on':
+    if config.INTERIM_CALC:
         file_path = create_path_to_interim_file(log_path, window, resilience_scenario)
         if file_path.exists():
             with file_path.open('rb') as file:
@@ -235,7 +235,7 @@ def try_to_load_log_object(log_path, window: str, resilience_scenario: dict):
 
 
 def load_data(log_path, log_name):
-    if config.INTERIM_CALC == 'on':
+    if config.INTERIM_CALC:
         try:
             n = len(config.RESILIENCE_SCENARIO)
             code = '_'
@@ -260,7 +260,7 @@ def load_data(log_path, log_name):
     print(f"{n_calc} system-level features calculated: {log_object.metrics.metric_name_calc}")
 
     # save log object as a global variable
-    config.LOG_OBJECT = log_object
+    #config.LOG_OBJECT = log_object
     # transform the data to a dataframe
     data_initial = log_object.metrics.metrics_to_dataframe()
 

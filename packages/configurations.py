@@ -22,19 +22,17 @@ FEATURES_A = {}
 ###################################################################
 # HYPERPARAMETERS
 ###################################################################
-WINDOWS = ['D', '4D', 'W', 'SM', 'M']
-PERCENTILES = [0.01, 0.05, 0.1, 0.15, 0.2]
-PERCENTILE = 0.0
+#WINDOWS = ['D', '4D', 'W', 'SM', 'M']
+WINDOWS = ['W']
+#PERCENTILES = [0.01, 0.05, 0.1, 0.15, 0.2]
+PERCENTILES = [0.2]
 TRENDS = ["n", "c", "ct"]
 ###################################################################
 # GLOBAL VARIABLES
 ###################################################################
 FILE_NAME = 'na'
-INTERIM_CALC = 'on'
-PLOTTING = False
-LOG_OBJECT = ''
-KPI = 'na'
-EXPERIMENT_2_case_types = {}
+INTERIM_CALC = True
+PLOTTING = True
 SPLIT_PAR = 0.8
 
 ###################################################################
