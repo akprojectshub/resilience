@@ -12,7 +12,7 @@ from pm4py.statistics.traces.generic.log import case_statistics
 if __name__ == "__main__":
     config.DEFAULT_INPUT_DIR = "../../" + config.DEFAULT_INPUT_DIR
     config.DEFAULT_OUTPUT_DIR = "../results"
-    config.INTERIM_CALC = "../../" + config.INTERIM_CALC
+    config.INTERIM_USE = "../../" + config.INTERIM_USE
 
     master_log = pm4py.objects.log.obj.EventLog()
 
