@@ -60,25 +60,16 @@ def detect_actual_disruption(data, significance: int = 3):
 
     # TODO: what is the significance level to be used for disruption detection?
     # significance defines a threshold, e.g., 2 standard deviations
-    visual.plot_process_features(data)
 
     descriptions = pd.DataFrame()
     features = data.columns.values.tolist()
-    for feature in features:
+    for i, feature in enumerate(features):
         # Calculate Z-scores
         z_scores = stats.zscore(data[feature])
         # Identify significant outliers
         outliers = (z_scores > significance) | (z_scores < -significance)
         # Average value
         avg_values = data[feature].mean()
-        # Plot
-        if config.PLOTTING:
-            plt.plot(z_scores)
-            plt.axhline(y=significance, color='r', linestyle='--', label='Threshold')
-            plt.axhline(y=-significance, color='r', linestyle='--', label='Threshold')
-            plt.title(f'Z-score for {feature} values, significance: {significance} st.dev.')
-            plt.show()
-
         # Filter DataFrame to get rows with significant outliers
         outlier_df = data.loc[outliers][feature].to_frame()
         outlier_df = outlier_df.rename(columns={feature: 'value'})
@@ -302,7 +293,7 @@ def select_case_end_activity(log, decreasing_factor=0):
     return ea_list_focus
 
 
-def remove_workup_and_cool_down_phases(data, q_level: float = config.PERCENTILE):
+def remove_workup_and_cool_down_phases(data, q_level):
     # select active cases without zeros
     data_without_zeros = data.act_c[data.act_c >= 2].to_frame()
     # TODO: sometimes there are period without or with only one trace that makes sense to ignore
