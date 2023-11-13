@@ -3,6 +3,41 @@
 import matplotlib.pyplot as plt
 import pandas as pd
 import packages.configurations as config
+from scipy import stats
+from pathlib import Path
+
+def plot_process_features_and_disruption_thresholds(data, log_path, window, percentile, significance):
+
+    features = data.columns.values.tolist()
+    #features = [item for item in features if item.startswith('lead_time')]
+
+    fig, axes = plt.subplots(nrows=len(features)//2+1, ncols=2, figsize=(10, 8))
+    for i, feature in enumerate(features):
+        # Calculate Z-scores
+        z_scores = stats.zscore(data[feature])
+        # Determine subplot position
+        row = i // 2
+        col = i % 2
+        # Plot
+        axes[row, col].plot(z_scores)
+        axes[row, col].axhline(y=0, color='g', linestyle='-', label='Expected value')
+        axes[row, col].axhline(y=significance, color='r', linestyle='--', label='Threshold')
+        axes[row, col].axhline(y=-significance, color='r', linestyle='--', label='Threshold')
+        axes[row, col].set_title(f'Z-score for {feature} values')
+
+    file_name = f'{log_path.name}_z_score_{significance}_window_{window}_wucd_{percentile}'
+    fig.suptitle(file_name, fontsize=16)
+
+    plt.tight_layout()
+
+    output_path = Path(config.DEFAULT_OUTPUT_DIR) / f'{file_name}.pdf'
+    plt.savefig(output_path)
+
+    # Show the plots
+    if config.PLOTTING:
+        plt.show()
+
+    return None
 
 def plot_process_features(data: pd.DataFrame, title: str = 'Time series'):
     if config.PLOTTING:
