@@ -31,9 +31,10 @@ TRENDS = ["n", "c", "ct"]
 # GLOBAL VARIABLES
 ###################################################################
 FILE_NAME = 'na'
-INTERIM_CALC = True
+INTERIM_USE = True
+INTERIM_SAVE = True
 PLOTTING = True
-SPLIT_PAR = 0.8
+SPLIT_PAR = 0.7
 
 ###################################################################
 # TIMEFRAMING

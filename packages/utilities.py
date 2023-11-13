@@ -106,7 +106,6 @@ def get_sign(num):
 
 
 def split_data(log_object, data, split_par: int = config.SPLIT_PAR):
-    # TODO: improve train-test split
     trace_start_moments = [trace[0][config.DEFAULT_TIMESTAMP_ATTR] for trace in log_object.log]
     total_traces = len(trace_start_moments)
     split_trace_moment = trace_start_moments[int(split_par * total_traces)]
@@ -194,7 +193,7 @@ def create_path_to_interim_file(log_path, window: str, resilience_scenario: dict
 
 
 def save_log_object_to_interim_folder(log_object, log_path, window, resilience_scenario):
-    if config.INTERIM_CALC:
+    if config.INTERIM_SAVE:
         file_path = create_path_to_interim_file(log_path, window, resilience_scenario)
         file_path = Path(file_path)
         with file_path.open('wb') as file:
@@ -215,7 +214,7 @@ def try_to_load_log_object(log_path, window: str, resilience_scenario: dict):
     - log_object: The loaded log object if the file exists, None otherwise.
     """
     log_object = None
-    if config.INTERIM_CALC:
+    if config.INTERIM_USE:
         file_path = create_path_to_interim_file(log_path, window, resilience_scenario)
         if file_path.exists():
             with file_path.open('rb') as file:
@@ -226,7 +225,7 @@ def try_to_load_log_object(log_path, window: str, resilience_scenario: dict):
 
 
 def load_data(log_path, log_name):
-    if config.INTERIM_CALC:
+    if config.INTERIM_USE:
         try:
             n = len(config.RESILIENCE_SCENARIO)
             code = '_'
