@@ -100,7 +100,7 @@ def get_actual_response(resilience_scenario, all_diagnostics, all_models, tol_le
     report_all = pd.DataFrame()
     for feature, disruption_data in disruption_df.groupby(Disruption.feature.value):
         for disruption_moment, disruption_record in disruption_data.iterrows():
-            actuals_df = extract_and_normalize_actual_kpi_values(data_clean_train,
+            actuals_df = extract_and_normalize_actual_kpi_values(data_clean_test,
                                                                  kpi,
                                                                  feature,
                                                                  disruption_moment,
