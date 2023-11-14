@@ -211,7 +211,6 @@ def analysis_of_disruptions(path_to_log, f_perf, f_disr, f_add):
         log_path, window, percentiles, trends, resilience_scenario = setting
         # Calculated time series for all features in the resilience scenario
         data_object = calculate_time_series(log_path, window, resilience_scenario)
-        #continue
         # Clean-up data
         data_clean = util.data_clean_up(data_object.metrics_df)
         for percentile in percentiles:
@@ -232,8 +231,8 @@ if __name__ == "__main__":
     # Parse arguments
     path_to_log, f_kpi, f_disr, f_add = util.parse_arguments()
     # Call the main function with the collected arguments
-    #main(path_to_log, f_kpi, f_disr, f_add)
-    analysis_of_disruptions(path_to_log, f_kpi, f_disr, f_add)
+    main(path_to_log, f_kpi, f_disr, f_add)
+    #analysis_of_disruptions(path_to_log, f_kpi, f_disr, f_add)
     timing.report()
     # Close the program
     sys.exit()
