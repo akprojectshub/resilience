@@ -4,7 +4,7 @@ import pandas as pd
 from packages.axillary_classes import ResilienceScenarioSets, Disruption, IRAfields, SuffixEvaluation, Diagnostics
 from packages.impulse_response_analysis import get_opt_model, get_irf_analysis, \
     get_kpi_response_to_impulse_in_disruption_features, set_feature_impulse_shocks, get_tolerated_kpi_deviation, \
-    get_resilience_measure, create_irf_report
+    get_resilience_measure, create_irf_report, get_resilience_measure_new
 
 
 def get_detected_disruptions(all_diagnostics, all_models, resilience_scenario):
@@ -65,8 +65,54 @@ def get_train_and_test_data_splits(all_diagnostics, all_models):
     return data_clean_train, data_clean_test
 
 
+def extract_and_normalize_actual_kpi_values_new(data_clean_test, kpi, feature, disruption_moment, opt_model, tol_deviation):
+
+    # Extract KPI values
+    kpi_values = data_clean_test[kpi]
+
+    # Get the next moment after the disruption moment
+    idx = data_clean_test.index.get_indexer([disruption_moment], method='nearest')[0] + 1
+
+    # Get the relevant KPI values after a disruption
+    kpi_feature_values_after_disr = kpi_values[idx:]
+
+    # Get expected KPI value before the disruption
+    past_horizon = opt_model.k_ar * 3
+    past_interval_start_moment = max(0, idx - past_horizon)
+    kpi_feature_values_before_disr = kpi_values[past_interval_start_moment:idx]
+    #kpi_values_mean = kpi_feature_values_before_disr.mean()
+    kpi_values_mean = kpi_feature_values_before_disr.ewm(alpha=0.6).mean()[-1]
+
+    # Normalize KPI values
+    kpi_values_relevant_norm = kpi_feature_values_after_disr - kpi_values_mean
+    kpi_values_relevant_norm.name = feature
+
+    # Detect first moment that is greater than the threshold
+    output_df = kpi_values_relevant_norm
+    output_df = output_df.to_frame()
+
+    temp = kpi_values_relevant_norm.loc[kpi_values_relevant_norm > tol_deviation]
+    if len(temp) > 0:
+        first_impact_value_moment = temp.index[0]
+
+        # Detect end moment of the first deviation
+        temp = kpi_values_relevant_norm[first_impact_value_moment:]
+        last_impact_value_moment_list = list(temp.loc[abs(temp) <= tol_deviation].index)
+        if len(last_impact_value_moment_list)>0:
+            last_impact_value_moment = last_impact_value_moment_list[0]
+        else:
+            last_impact_value_moment = temp.index[-1]
+        output = kpi_values_relevant_norm.loc[first_impact_value_moment:last_impact_value_moment]
+
+        # Transform KPI response to a proper dataframe format
+        output_df = output.to_frame().reset_index(drop=True).transpose()
+        output_df[Disruption.disruption_moment.value] = disruption_moment
+        output_df.set_index([Disruption.disruption_moment.value, output_df.index], inplace=True)
+
+    return output_df
+
+
 def extract_and_normalize_actual_kpi_values(data_clean_test, kpi, feature, disruption_moment, opt_model):
-    # TODO: start forecast after disruption
     forecast_horizon_max = opt_model.k_ar * 3
     past_horizon = forecast_horizon_max * 2
 
@@ -79,7 +125,6 @@ def extract_and_normalize_actual_kpi_values(data_clean_test, kpi, feature, disru
     kpi_values_norm = kpi_values_forecast - kpi_values_mean
     kpi_values_norm.name = feature
     kpi_values_norm_df = kpi_values_norm.to_frame().reset_index(drop=True).transpose()
-    #kpi_values_norm_df[Disruption.feature.value] = feature
     kpi_values_norm_df[Disruption.disruption_moment.value] = disruption_moment
     kpi_values_norm_df.set_index([Disruption.disruption_moment.value, kpi_values_norm_df.index], inplace=True)
 
@@ -100,13 +145,16 @@ def get_actual_response(resilience_scenario, all_diagnostics, all_models, tol_le
     report_all = pd.DataFrame()
     for feature, disruption_data in disruption_df.groupby(Disruption.feature.value):
         for disruption_moment, disruption_record in disruption_data.iterrows():
-            actuals_df = extract_and_normalize_actual_kpi_values(data_clean_test,
+            actuals_df = extract_and_normalize_actual_kpi_values_new(data_clean_test,
                                                                  kpi,
                                                                  feature,
                                                                  disruption_moment,
-                                                                 opt_model)
-
+                                                                 opt_model,
+                                                                 tol_deviation)
             resilience_measures = get_resilience_measure(actuals_df, tol_deviation, resilience_scenario)
+
+            #actuals_df = extract_and_normalize_actual_kpi_values(data_clean_test, kpi, feature, disruption_moment, opt_model)
+            #resilience_measures = get_resilience_measure(actuals_df, tol_deviation, resilience_scenario)
 
             report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
             report_all = pd.concat([report_all, report])
@@ -169,6 +217,7 @@ def accuracy_comparison(irf_calculated, irf_actual, all_diagnostics, all_models,
 
     # Prepare actual resilience
     actual = irf_actual.copy(deep=True)
+
     actual.loc[:, 'id'] = actual[Disruption.disruption_moment.value].astype(str) + '+' + actual[Disruption.feature.value]
     eval_columns = ['id',
                      IRAfields.time_to_impact.value,

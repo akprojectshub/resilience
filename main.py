@@ -112,6 +112,7 @@ def approach(setting):
     all_diagnostics, opt_model_found = optimal_model_selection(all_diagnostics)
     # Conduct IRF for resilience analysis
     if opt_model_found:
+        print(window, log_path)
         # Default Impulse-Response Analysis
         irf_results = resilience_analysis_standard(resilience_scenario, all_diagnostics, all_models)
 
