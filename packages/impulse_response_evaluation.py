@@ -65,13 +65,13 @@ def get_train_and_test_data_splits(all_diagnostics, all_models):
     return data_clean_train, data_clean_test
 
 
-def extract_and_normalize_actual_kpi_values(data_clean_train, kpi, feature, disruption_moment, opt_model):
-    # TODO: align on this calculations for ACTUAL KPI VALUES
+def extract_and_normalize_actual_kpi_values(data_clean_test, kpi, feature, disruption_moment, opt_model):
+    # TODO: start forecast after disruption
     forecast_horizon_max = opt_model.k_ar * 3
     past_horizon = forecast_horizon_max * 2
 
-    kpi_values = data_clean_train[kpi]
-    idx = data_clean_train.index.get_indexer([disruption_moment], method='nearest')[0] + 1
+    kpi_values = data_clean_test[kpi]
+    idx = data_clean_test.index.get_indexer([disruption_moment], method='nearest')[0] + 1
     past_interval = max(0, idx - past_horizon)
     kpi_values_mean = kpi_values[past_interval:idx].mean()
     future_interval = min(idx + forecast_horizon_max, len(kpi_values))
