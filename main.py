@@ -76,7 +76,7 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
     for percentile in percentiles:
         data = util.remove_workup_and_cool_down_phases(data_clean, q_level=percentile)
         data_clean_train, data_clean_test = util.split_data(log_object, data)
-        disruptions = util.detect_actual_disruption(data)
+        disruptions = util.detect_actual_disruption(data, resilience_scenario)
         scope_features = util.generate_feature_combinations(resilience_scenario, only_base=True)
         for feature_combi in scope_features:
             data_clean_train_temp = data_clean_train[feature_combi]

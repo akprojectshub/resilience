@@ -56,13 +56,14 @@ def parse_arguments():
 
 
 
-def detect_actual_disruption(data, significance: int = 3):
+def detect_actual_disruption(data, resilience_scenario, significance: int = 3):
 
     # TODO: what is the significance level to be used for disruption detection?
     # significance defines a threshold, e.g., 2 standard deviations
-
     descriptions = pd.DataFrame()
-    features = data.columns.values.tolist()
+
+    #features = data.columns.values.tolist()
+    features = [value for nested_values in resilience_scenario.values() for value in nested_values]
     for i, feature in enumerate(features):
         # Calculate Z-scores
         z_scores = stats.zscore(data[feature])
