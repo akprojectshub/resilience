@@ -2,9 +2,10 @@ import numpy as np
 import pandas as pd
 
 from packages.axillary_classes import ResilienceScenarioSets, Disruption, IRAfields, SuffixEvaluation, Diagnostics
-from packages.impulse_response_analysis import get_opt_model, get_irf_analysis, \
+from packages.impulse_response_analysis import get_irf_analysis, \
     get_kpi_response_to_impulse_in_disruption_features, set_feature_impulse_shocks, get_tolerated_kpi_deviation, \
-    get_resilience_measure, create_irf_report, get_resilience_measure_new
+    get_resilience_measure, create_irf_report
+from packages.utilities import get_opt_model, get_train_and_test_data_splits
 
 
 def get_detected_disruptions(all_diagnostics, all_models, resilience_scenario):
@@ -54,15 +55,6 @@ def rescale_response_values_disruption_based(irf_values, feature_impulse_shocks,
     irf_values_scaled = irf_values_scaled.set_index([Disruption.disruption_moment.value, irf_values_scaled.index])
 
     return irf_values_scaled
-
-
-def get_train_and_test_data_splits(all_diagnostics, all_models):
-    opt_model_diagnostics = all_diagnostics[all_diagnostics.optimal == 'yes'].copy(deep=True)
-    opt_model_id = opt_model_diagnostics.model_id.to_list()
-    data_clean_train = [item[3] for item in all_models if item[0] == opt_model_id[0]][0]
-    data_clean_test = [item[4] for item in all_models if item[0] == opt_model_id[0]][0]
-
-    return data_clean_train, data_clean_test
 
 
 def extract_and_normalize_actual_kpi_values_new(data_clean_test, kpi, feature, disruption_moment, opt_model, tol_deviation):

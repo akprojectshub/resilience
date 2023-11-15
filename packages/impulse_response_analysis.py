@@ -3,6 +3,7 @@ import pandas as pd
 from pandas import Timestamp
 
 from packages.axillary_classes import IRAfields, ResilienceScenarioSets
+from packages.utilities import get_opt_model
 
 
 def create_irf_report(resilience_measures, all_diagnostics, tol_level):
@@ -43,14 +44,6 @@ def get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scena
             result = pd.concat([result, temp], axis=0)
 
     return result
-
-
-def get_opt_model(all_diagnostics, all_models):
-    # Select optimal model, its diagnostics and id, and corresponding disruptions
-    opt_model_diagnostics = all_diagnostics[all_diagnostics.optimal == 'yes'].copy(deep=True)
-    opt_model_id = opt_model_diagnostics.model_id.to_list()
-    opt_model = [item[1] for item in all_models if item[0] == opt_model_id[0]][0]
-    return opt_model
 
 
 def get_irf_analysis(opt_model, forecast_horizon):
