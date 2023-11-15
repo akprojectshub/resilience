@@ -11,6 +11,7 @@ import pandas as pd
 from scipy import stats
 from pathlib import Path
 from typing import Optional
+from sklearn.model_selection import TimeSeriesSplit
 
 import numpy as np
 import time
@@ -104,6 +105,16 @@ def get_sign(num):
         return 'decrease'
     else:
         return 0
+
+
+def split_data_cross_validation(log_object, data, split_par: int = config.SPLIT_PAR):
+    trace_start_moments = [trace[0][config.DEFAULT_TIMESTAMP_ATTR] for trace in log_object.log]
+    total_traces = len(trace_start_moments)
+    split_trace_moment = trace_start_moments[int(split_par * total_traces)]
+    idx = data.index.get_indexer([split_trace_moment], method='nearest')[0]
+    data_train = data.iloc[:idx]
+    data_test = data.iloc[idx:]
+    return data_train, data_test
 
 
 def split_data(log_object, data, split_par: int = config.SPLIT_PAR):
@@ -537,6 +548,12 @@ def get_optimal_model_id(all_diagnostics):
 
     return opt_model_id[0]
 
+def get_accepted_model_ids(all_diagnostics):
+
+    opt_model_diagnostics = all_diagnostics[all_diagnostics.model_accepted == 'yes'].copy(deep=True)
+    opt_model_id = opt_model_diagnostics.model_id.to_list()
+
+    return opt_model_id
 
 def get_train_and_test_data_splits(all_diagnostics, all_models):
     opt_model_id = get_optimal_model_id(all_diagnostics)
@@ -544,3 +561,10 @@ def get_train_and_test_data_splits(all_diagnostics, all_models):
     data_clean_test = [item[4] for item in all_models if item[0] == opt_model_id][0]
 
     return data_clean_train, data_clean_test
+
+
+def get_var_model_and_datasets(model_id, all_models):
+    var_model = [item[1] for item in all_models if item[0] == model_id][0]
+    train_data = [item[3] for item in all_models if item[0] == model_id][0]
+    test_data = [item[4] for item in all_models if item[0] == model_id][0]
+    return  var_model, train_data, test_data

@@ -9,6 +9,7 @@ from packages.axillary_classes import ResilienceScenarioSets, Diagnostics
 def model_diagnostics(log_object, model_fitted, trend, percentile, model_id):
     output = {}
     # General info
+    # TODO: make sure we use all relevant information from the model_fitted object
     output[Diagnostics.log_name.value] = log_object.log_name
     output[Diagnostics.features_init_n.value] = len(log_object.metric_name_initial)
     output[Diagnostics.features_init_name.value] = str(log_object.metric_name_initial)

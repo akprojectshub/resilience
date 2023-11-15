@@ -21,6 +21,14 @@ class Disruption(Enum):
     disruption_moment = 'disruption_moment'
 
 
+class ForecastAccuracy(Enum):
+    mae = 'MAE'
+    mse = 'MSE'
+    mape = 'MAPE'
+    bias = 'BIAS'
+    train_set_size = 'train_set_size'
+    train_set_size_rel = 'train_set_size_rel'
+
 class Diagnostics(Enum):
     log_name = 'log_name'
     features_init_n = 'features_init_n'

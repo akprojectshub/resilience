@@ -14,6 +14,7 @@ from packages.impulse_response_analysis import resilience_analysis_standard
 from packages.impulse_response_evaluation import resilience_analysis_disruption, \
     get_actual_response, calculate_mae, accuracy_comparison
 from packages.feature_calc import EventLogClass
+from sklearn.model_selection import TimeSeriesSplit
 
 
 
@@ -76,23 +77,28 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
 
     for percentile in percentiles:
         data = util.remove_workup_and_cool_down_phases(data_clean, q_level=percentile)
-        data_clean_train, data_clean_test = util.split_data(log_object, data)
-        disruptions = util.detect_actual_disruption(data, resilience_scenario)
-        scope_features = util.generate_feature_combinations(resilience_scenario, only_base=True)
-        for feature_combi in scope_features:
-            data_clean_train_temp = data_clean_train[feature_combi]
-            for trend in trends:
-                try:
-                    model = VAR(data_clean_train_temp)
-                    model_fitted = model.fit(ic='aic', verbose=False, trend=trend)
-                    all_models.append([model_id, model_fitted, disruptions, data_clean_train, data_clean_test])
-                    diagnostics = model_diagnostics(log_object, model_fitted, trend, percentile, model_id)
-                    all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
-                    model_id += 1
-                except:
-                    print(f"Cannot fit a VAR model for '{log_object.log_name}:"
-                          f" {log_object.step_freq}, {trend}, {percentile}, {feature_combi}")
-                    continue
+        # Simple one-time split:
+        # data_clean_train, data_clean_test = util.split_data(log_object, data)
+        tscv = TimeSeriesSplit(n_splits=5)
+        for train_index, test_index in tscv.split(data):
+            data_clean_train = data.iloc[train_index]
+            data_clean_test = data.iloc[test_index]
+            disruptions = util.detect_actual_disruption(data, resilience_scenario)
+            scope_features = util.generate_feature_combinations(resilience_scenario, only_base=False)
+            for feature_combi in scope_features:
+                data_clean_train_temp = data_clean_train[feature_combi]
+                for trend in trends:
+                    try:
+                        model = VAR(data_clean_train_temp)
+                        model_fitted = model.fit(ic='aic', verbose=False, trend=trend)
+                        all_models.append([model_id, model_fitted, disruptions, data_clean_train, data_clean_test])
+                        diagnostics = model_diagnostics(log_object, model_fitted, trend, percentile, model_id)
+                        all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
+                        model_id += 1
+                    except:
+                        print(f"Cannot fit a VAR model for '{log_object.log_name}:"
+                              f" {log_object.step_freq}, {trend}, {percentile}, {feature_combi}")
+                        continue
 
     return all_diagnostics, all_models
 
@@ -103,6 +109,7 @@ def approach(setting):
     # Extract settings
     log_path, window, percentiles, trends, resilience_scenario = setting
     # Calculated time series for all features in the resilience scenario
+    # TODO: select lead time version and apply time series smoothing
     data_object = calculate_time_series(log_path, window, resilience_scenario)
     # Clean-up data
     data_clean = util.data_clean_up(data_object.metrics_df)
@@ -110,33 +117,28 @@ def approach(setting):
     all_diagnostics, all_models = fit_VAR_models(data_object, data_clean, resilience_scenario, percentiles, trends)
     # Models' adequacy check
     all_diagnostics = model_adequacy_check(all_diagnostics)
+    # Forecast accuracy
+    forecast_accuracy = forecast.accuracy_analysis(all_diagnostics, all_models, data_object)
 
     # TODO: Optimal model selection based on the forecast accuraccy
 
 
-
-    forecast_accuracy = forecast.calc_forecast_accuracy(all_diagnostics, all_models, data_object)
-
-    # Optimal model selection based on the AIC
-    all_diagnostics, opt_model_found = optimal_model_selection(all_diagnostics)
-
-    # Conduct IRF for resilience analysis
-    if opt_model_found:
-        # Conduct model prediction analysis
-        # TODO: Make sure that the function below works also if there are several accepted model. Then we can use this function before the if condition to select optimal model based on the based accuracy.
-        forecast_accuracy = forecast.calc_forecast_accuracy(all_diagnostics, all_models, data_object)
-
-        # Default Impulse-Response Analysis
-        irf_results = resilience_analysis_standard(resilience_scenario, all_diagnostics, all_models)
-        # Default Data-based Impulse-Response Analysis
-        ir_predicted = resilience_analysis_disruption(resilience_scenario, all_diagnostics, all_models)
-        ir_actual = get_actual_response(resilience_scenario, all_diagnostics, all_models)
-        evaluation = accuracy_comparison(ir_predicted, ir_actual, all_diagnostics, all_models, resilience_scenario)
-        evaluation_mae_df = calculate_mae(evaluation, log_path)
-    else:
-        irf_results = pd.DataFrame()
-        evaluation_mae_df = pd.DataFrame()
-        forecast_accuracy = pd.DataFrame()
+    # # Optimal model selection based on the AIC
+    # all_diagnostics, opt_model_found = optimal_model_selection(all_diagnostics)
+    #
+    # # Conduct IRF for resilience analysis
+    # if opt_model_found:
+    #     # Default Impulse-Response Analysis
+    #     irf_results = resilience_analysis_standard(resilience_scenario, all_diagnostics, all_models)
+    #     # Default Data-based Impulse-Response Analysis
+    #     ir_predicted = resilience_analysis_disruption(resilience_scenario, all_diagnostics, all_models)
+    #     ir_actual = get_actual_response(resilience_scenario, all_diagnostics, all_models)
+    #     evaluation = accuracy_comparison(ir_predicted, ir_actual, all_diagnostics, all_models, resilience_scenario)
+    #     evaluation_mae_df = calculate_mae(evaluation, log_path)
+    # else:
+    #     irf_results = pd.DataFrame()
+    #     evaluation_mae_df = pd.DataFrame()
+    #     forecast_accuracy = pd.DataFrame()
     # Todo: insure that all 3 things are exported. Maybe it makes sense to combine them
     return forecast_accuracy
 
