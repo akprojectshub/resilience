@@ -6,7 +6,8 @@ from statsmodels.tsa.api import VAR
 from packages import utilities as util
 from packages import configurations as config
 from packages.diagnostics import model_diagnostics
-from packages  import visualization as visual
+from packages import visualization as visual
+from packages import forecast_evaluation as forecast
 from sklearn.metrics import mean_absolute_error
 from packages.axillary_classes import ConfigurationNames, ResilienceScenarioSets, Disruption, Diagnostics
 from packages.impulse_response_analysis import resilience_analysis_standard
@@ -97,6 +98,7 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
 
 
 
+
 def approach(setting):
     # Extract settings
     log_path, window, percentiles, trends, resilience_scenario = setting
@@ -108,14 +110,24 @@ def approach(setting):
     all_diagnostics, all_models = fit_VAR_models(data_object, data_clean, resilience_scenario, percentiles, trends)
     # Models' adequacy check
     all_diagnostics = model_adequacy_check(all_diagnostics)
-    # Optimal model selection
+
+    # TODO: Optimal model selection based on the forecast accuraccy
+
+
+
+    forecast_accuracy = forecast.calc_forecast_accuracy(all_diagnostics, all_models, data_object)
+
+    # Optimal model selection based on the AIC
     all_diagnostics, opt_model_found = optimal_model_selection(all_diagnostics)
+
     # Conduct IRF for resilience analysis
     if opt_model_found:
-        print(window, log_path)
+        # Conduct model prediction analysis
+        # TODO: Make sure that the function below works also if there are several accepted model. Then we can use this function before the if condition to select optimal model based on the based accuracy.
+        forecast_accuracy = forecast.calc_forecast_accuracy(all_diagnostics, all_models, data_object)
+
         # Default Impulse-Response Analysis
         irf_results = resilience_analysis_standard(resilience_scenario, all_diagnostics, all_models)
-
         # Default Data-based Impulse-Response Analysis
         ir_predicted = resilience_analysis_disruption(resilience_scenario, all_diagnostics, all_models)
         ir_actual = get_actual_response(resilience_scenario, all_diagnostics, all_models)
@@ -124,8 +136,9 @@ def approach(setting):
     else:
         irf_results = pd.DataFrame()
         evaluation_mae_df = pd.DataFrame()
-
-    return evaluation_mae_df
+        forecast_accuracy = pd.DataFrame()
+    # Todo: insure that all 3 things are exported. Maybe it makes sense to combine them
+    return forecast_accuracy
 
 
 def paths_to_logs(path_to_log):
