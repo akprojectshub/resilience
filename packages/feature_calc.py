@@ -83,10 +83,13 @@ class EventLogClass:
 
         # Main loop
         for trace in tqdm(self.log, desc=f"Standard feature calculations"):
+            # get sequence of window ids s.t. a case was active (i.e., w_1.start <= trace_start, trace.end <= window_n.end)
             info = case_info[trace.attributes[config.DEFAULT_CASE_ATTR]]
             windows_start = [i for i, x in enumerate(timeframe_timestamps) if x >= info['startTime']][0]
             windows_end = [i for i, x in enumerate(timeframe_timestamps) if x >= info['endTime']][0]
             windows = [i for i in range(windows_start - 1, windows_end)]
+
+            # define base process features
             case_arrival_rate[windows[0]] += 1
             case_active[windows] += 1
             case_lead_time[windows[-1]].append((info['endTime'], info['caseDuration']))
@@ -108,36 +111,68 @@ class EventLogClass:
         setattr(self, metric_key, data_df)
         self.metric_name_calc.append(metric_key)
 
-        # Calculate lead time based on last X last traces that finished before a given window end moment
-        self.lead_time_new(case_lead_time, log_portions=[0.03], ema=0.6)
 
         if config.lead_time in self.metric_name_initial:
-            metric_key = config.lead_time
-            case_lead_time_avg = [
-                sum([x[-1] for x in item]) / (len([x[-1] for x in item]) * self.timeframe_step) if len(item) > 0 else 0
-                for item in
-                case_lead_time]
-            data_df = pd.DataFrame(case_lead_time_avg, index=self.timeframe[1:], columns=[metric_key])
-            data_df.index.name = config.time
-            setattr(self, metric_key, data_df)
-            self.metric_name_calc.append(metric_key)
+            self.calc_lead_time_main(case_lead_time, log_portion=0.03)
+            self.calc_lead_time_main(case_lead_time, log_portion=0.05, ema=0.9)
 
         if config.arrival_rate in self.metric_name_initial:
-            metric_key = config.arrival_rate
-            data_df = pd.DataFrame(case_arrival_rate, index=self.timeframe[1:], columns=[metric_key])
-            data_df.index.name = config.time
-            setattr(self, metric_key, data_df)
-            self.metric_name_calc.append(metric_key)
+            self.set_calc_feature(case_arrival_rate, config.arrival_rate)
 
         if resource_attr is not None and config.active_resources in self.metric_name_initial:
-            metric_key = config.active_resources
             active_resource_unique = [len(set(x)) for x in active_resource]
-            data_df = pd.DataFrame(active_resource_unique, index=self.timeframe[1:], columns=[metric_key])
-            data_df.index.name = config.time
-            setattr(self, metric_key, data_df)
-            self.metric_name_calc.append(metric_key)
+            self.set_calc_feature(active_resource_unique, config.active_resources)
 
         return None
+
+    def calc_lt_window(self, case_lead_time):
+        case_lead_time_avg = [
+            sum([x[-1] for x in item]) / (len([x[-1] for x in item]) * self.timeframe_step) if len(item) > 0 else 0
+            for item in
+            case_lead_time]
+        return case_lead_time_avg
+
+    def set_calc_feature(self, feature_values, metric_key):
+        data_df = pd.DataFrame(feature_values, index=self.timeframe[1:], columns=[metric_key])
+        data_df.index.name = config.time
+        setattr(self, metric_key, data_df)
+        self.metric_name_calc.append(metric_key)
+        return None
+
+
+    def calc_lt_n_last(self, case_lead_time_sort, log_portion=None, ema=None):
+        case_lead_time_sort_cum = [list(chain(*case_lead_time_sort[:i])) for i in range(len(case_lead_time_sort))]
+        n_last = int(len(self.log) * log_portion)
+        case_lead_time_sort_cum_avg = []
+        for period_relevant_cases in case_lead_time_sort_cum:
+            period_relevant_cases_durations = [case[-1] for case in period_relevant_cases[-n_last:]]
+            if period_relevant_cases_durations:
+                period_data = pd.DataFrame(period_relevant_cases_durations)
+                period_data_normalized = period_data / self.timeframe_step
+                if ema is not None:
+                    case_lead_time_sort_cum_avg.append(period_data_normalized.ewm(alpha=ema).mean().iloc[-1].values[0])
+                else:
+                    case_lead_time_sort_cum_avg.append(period_data_normalized.mean().values[0])
+            else:
+                case_lead_time_sort_cum_avg.append(0)
+
+        return case_lead_time_sort_cum_avg
+
+
+    def calc_lead_time_main(self, case_lead_time, log_portion=None, ema=None):
+        case_lead_time_sort = [sorted(items, key=lambda x: x[0]) for items in case_lead_time]
+
+        if log_portion is None:
+            case_lead_time_calc = self.calc_lt_window(case_lead_time_sort)
+        else:
+            case_lead_time_calc = self.calc_lt_n_last(case_lead_time_sort, log_portion, ema)
+
+        self.set_calc_feature(case_lead_time_calc, config.lead_time)
+
+        return None
+
+
+
 
     def lead_time_new(self, case_lead_time, log_portions=[0.03], ema=0.6):
 
@@ -150,8 +185,10 @@ class EventLogClass:
         for log_portion in log_portions:
             n_last = int(len(self.log) * log_portion)
             log_portion_str = str(log_portion).replace('.', '_')
+
             case_lead_time_sort_cum_avg = []
             case_lead_time_sort_cum_avg_original = []
+
             for period_relevant_cases in case_lead_time_sort_cum:
                 period_relevant_cases_durations = [case[-1] for case in period_relevant_cases[-n_last:]]
                 if period_relevant_cases_durations:
