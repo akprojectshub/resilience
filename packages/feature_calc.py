@@ -31,7 +31,7 @@ class EventLogClass:
         self.timeframe = self.get_timeframe()
         self.timeframe_step = (self.timeframe[1] - self.timeframe[0]).total_seconds()
         self.metric_name_calc = []
-        self.metrics = self.compute()
+        self.metrics = self.compute_features()
         self.metrics_df = self.metrics_to_dataframe()
         self.created = str(date.today())
         self.log_object_id = self.created + '_' + self.log_name + '_' + self.step_freq + '_' + str(
@@ -55,7 +55,7 @@ class EventLogClass:
         all_features = [value for nested_values in self.resilience_scenario.values() for value in nested_values]
         return all_features
 
-    def compute(self):
+    def compute_features(self):
 
         self.compute_standard_features()
 
@@ -103,18 +103,12 @@ class EventLogClass:
                     # get active resources
                     active_resource[windows[0] - 1].append(event[resource_attr])
 
-        # Active cases is always calculated
-        metric_key = config.active_cases
-        data_df = pd.DataFrame(case_active, index=self.timeframe[1:], columns=[metric_key])
-        data_df.index.name = config.time
-        metric_key = config.active_cases
-        setattr(self, metric_key, data_df)
-        self.metric_name_calc.append(metric_key)
-
+        # Active cases is always calculated since it is used for worm-up and cool-down phase detection
+        if True:
+            self.set_calc_feature(case_active, config.active_cases)
 
         if config.lead_time in self.metric_name_initial:
             self.calc_lead_time_main(case_lead_time, log_portion=0.03)
-            self.calc_lead_time_main(case_lead_time, log_portion=0.05, ema=0.9)
 
         if config.arrival_rate in self.metric_name_initial:
             self.set_calc_feature(case_arrival_rate, config.arrival_rate)
@@ -167,7 +161,13 @@ class EventLogClass:
         else:
             case_lead_time_calc = self.calc_lt_n_last(case_lead_time_sort, log_portion, ema)
 
-        self.set_calc_feature(case_lead_time_calc, config.lead_time)
+        metric_key = f'{config.lead_time}'
+        if log_portion is not None:
+            metric_key += f'_{log_portion}'
+            if ema is not None:
+                metric_key += f'_{ema}_before'
+
+        self.set_calc_feature(case_lead_time_calc, metric_key)
 
         return None
 
