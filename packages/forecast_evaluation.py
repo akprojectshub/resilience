@@ -10,9 +10,10 @@ from sklearn.metrics import mean_absolute_percentage_error
 
 
 def calc_forecast_accuracy_measures(true_values, forecast_values):
+
     mse = mean_squared_error(true_values, forecast_values)
     mae = mean_absolute_error(true_values, forecast_values)
-    mape = round(mean_absolute_percentage_error(true_values, forecast_values) * 100,4)
+    mape = round(mean_absolute_percentage_error(true_values, forecast_values) * 100, 4)
     bias = (forecast_values - true_values).mean()
 
     result = {ForecastAccuracy.mae.value: mae,
@@ -32,12 +33,13 @@ def calc_forecast_accuracy(var_model, train_set, test_set, max_forecast_period, 
     test_set_scope = test_set[var_model.names]
     train_set_scope = train_set[var_model.names]
 
-    for period in range(1, max_forecast_period + 1):
+    for period in range(1, min(max_forecast_period + 1, len(test_set_scope))):
         forecast_input = train_set_scope.values[-lag_order:]
         forecast = var_model.forecast(y=forecast_input, steps=period)
         forecast_df = pd.DataFrame(forecast, index=test_set_scope.index[:period], columns=test_set_scope.columns)
         forecast_df_kpi = forecast_df[[data_object.kpi]].copy(deep=True).values
-        actual = test_set_scope[data_object.kpi].values[lag_order:lag_order+period]
+        #actual = test_set_scope[data_object.kpi].values[lag_order:lag_order+period]
+        actual = test_set_scope[data_object.kpi].values[:period]
         accuracy_row = calc_forecast_accuracy_measures(actual, forecast_df_kpi)
         accuracy_row['Forecast Period'] = period
         results.append(accuracy_row)
