@@ -26,20 +26,21 @@ def model_adequacy_check(all_diagnostics):
         else:
             all_diagnostics.loc[i, Diagnostics.model_accepted.value] = 'no'
 
-    return all_diagnostics
+    adequate_model_found = False
+    adequate_models = all_diagnostics[all_diagnostics[Diagnostics.model_accepted.value] == 'yes']
+    if not adequate_models.empty:
+        adequate_model_found = True
+
+    return all_diagnostics, adequate_model_found
 
 
 def optimal_model_selection(all_diagnostics):
     all_diagnostics[Diagnostics.model_optimal.value] = 'no'
     scope = all_diagnostics[all_diagnostics[Diagnostics.model_accepted.value] == 'yes']
-    if not scope.empty:
-        opt_model_found = True
-        optimal_model_index = scope.aic.idxmin()
-        all_diagnostics.loc[optimal_model_index, [Diagnostics.model_optimal.value]] = 'yes'
-    else:
-        opt_model_found = False
+    optimal_model_index = scope.aic.idxmin()
+    all_diagnostics.loc[optimal_model_index, [Diagnostics.model_optimal.value]] = 'yes'
 
-    return all_diagnostics, opt_model_found
+    return all_diagnostics
 
 
 #
@@ -48,16 +49,8 @@ def optimal_model_selection(all_diagnostics):
 #    return = np.sqrt(np.diag(opt_model.sigma_u)) * 2
 
 
-def save_results(irf_results):
-    if config.EXPERIMENT == 1:
-        irf_results.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/experiment_1_resilience_raw.csv', index=False)
-        # all_diagnostics.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/experiment_1_resilience_diagnostics.csv', index=False)
-    elif config.EXPERIMENT == 2:
-        irf_results.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/experiment_2_resilience_raw.csv', index=False)
-        # all_diagnostics.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/experiment_2_resilience_diagnostics.csv', index=False)
-    else:
-        irf_results.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/results_resilience.csv', index=False)
-        # all_diagnostics.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/results_diagnostics.csv', index=False)
+def save_results(results, file_name):
+    results.to_csv(f'{config.DEFAULT_OUTPUT_DIR}/{file_name}.csv', index=False)
     return None
 
 
@@ -110,24 +103,25 @@ def approach(setting):
     log_path, window, percentiles, trends, resilience_scenario = setting
     # Calculated time series for all features in the resilience scenario
     data_object = calculate_time_series(log_path, window, resilience_scenario)
-    return None
     # Clean-up data
     data_clean = util.data_clean_up(data_object.metrics_df)
     # Todo: Apply time series smoothing
-
+    data_clean_smoothed = util.data_smoothing(data_clean)
     # Fit VAR models
-    all_diagnostics, all_models = fit_VAR_models(data_object, data_clean, resilience_scenario, percentiles, trends)
+    all_diagnostics, all_models = fit_VAR_models(data_object, data_clean_smoothed, resilience_scenario, percentiles, trends)
     # Models' adequacy check
-    all_diagnostics = model_adequacy_check(all_diagnostics)
-    # Forecast accuracy
-    forecast_accuracy = forecast.accuracy_analysis(all_diagnostics, all_models, data_object)
+    all_diagnostics, adequate_model_found = model_adequacy_check(all_diagnostics)
 
-    # TODO: Optimal model selection based on the forecast accuraccy
+    forecast_accuracy = pd.DataFrame()
+    irf_results = pd.DataFrame()
+    if adequate_model_found:
+        # Forecast accuracy
+        forecast_accuracy = forecast.accuracy_analysis(all_diagnostics, all_models, data_object)
+        # Optimal model selection based on the AIC
+        all_diagnostics = optimal_model_selection(all_diagnostics)
+        # Default Impulse-Response Analysis
+        irf_results = resilience_analysis_standard(resilience_scenario, all_diagnostics, all_models)
 
-
-    # # Optimal model selection based on the AIC
-    # all_diagnostics, opt_model_found = optimal_model_selection(all_diagnostics)
-    #
     # # Conduct IRF for resilience analysis
     # if opt_model_found:
     #     # Default Impulse-Response Analysis
@@ -141,8 +135,8 @@ def approach(setting):
     #     irf_results = pd.DataFrame()
     #     evaluation_mae_df = pd.DataFrame()
     #     forecast_accuracy = pd.DataFrame()
-    # Todo: insure that all 3 things are exported. Maybe it makes sense to combine them
-    return forecast_accuracy
+    # Todo: maybe it makes sense to integrate the output into one file?
+    return all_diagnostics, forecast_accuracy, irf_results
 
 
 def paths_to_logs(path_to_log):
@@ -188,7 +182,9 @@ def set_approach_configuration(windows=config.WINDOWS,
 
 
 def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None):
-    all_results = pd.DataFrame()
+    all_diagnostics = pd.DataFrame()
+    all_forecast_accuracy = pd.DataFrame()
+    all_irf_results = pd.DataFrame()
 
     # Set approach configurations
     configurations = set_approach_configuration()
@@ -200,11 +196,14 @@ def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None):
     settings = creat_settings(log_paths, configurations, resilience_scenario)
 
     for setting in settings:
-        #if setting[0].name == 'bpic_15_municipality_1.xes':
-        results = approach(setting)
-        all_results = pd.concat([all_results, results], ignore_index=True)
+        diagnostics, forecast_accuracy, irf_results = approach(setting)
+        all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
+        all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy], ignore_index=True)
+        all_irf_results = pd.concat([all_irf_results, irf_results], ignore_index=True)
 
-    save_results(all_results)
+    save_results(all_diagnostics, 'results_diagnostics')
+    save_results(all_forecast_accuracy, 'results_forecast_accuracy')
+    save_results(all_irf_results, 'results_ir_analysis')
 
     return None
 
@@ -249,7 +248,7 @@ if __name__ == "__main__":
     # Parse arguments
     path_to_log, f_kpi, f_disr, f_add = util.parse_arguments()
     # Call the main function with the collected arguments
-    #main(path_to_log, f_kpi, f_disr, f_add)
+    main(path_to_log, f_kpi, f_disr, f_add)
     analysis_of_disruptions(path_to_log, f_kpi, f_disr, f_add)
     timing.report()
     # Close the program
