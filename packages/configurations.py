@@ -24,9 +24,10 @@ FEATURES_A = {}
 ###################################################################
 #WINDOWS = ['D', '4D', 'W', 'SM', 'M']
 WINDOWS = ['W']
-PERCENTILES = [0.01, 0.05, 0.1, 0.15, 0.2]
-#PERCENTILES = [0.2]
+#PERCENTILES = [0.01, 0.05, 0.1, 0.15, 0.2]
+PERCENTILES = [0.2]
 TRENDS = ["n", "c", "ct"]
+
 ###################################################################
 # GLOBAL VARIABLES
 ###################################################################
@@ -57,23 +58,22 @@ DEFAULT_OUTPUT_DIR = os.path.join("output")
 # default directory for interim calculation
 INTERIM_CALC_DIR = os.path.join("interim")
 
-
 ###################################################################
 # DEFAULT ABBREVIATIONS FOR FEATURES
 ###################################################################
+#lead_time = 'lead_time_0.03'
 lead_time = 'lead_time'
 active_cases = 'act_c'
 arrival_rate = 'arr_r'
 active_resources = 'act_r'
 time = 'time'
+
 ###################################################################
 # DEFAULT RESILIENCE SCENARIO
 ###################################################################
 f_performance = {lead_time}
 f_disruption = {active_cases, arrival_rate, active_resources}
 f_additional = {}
-
-
 
 ###################################################################
 # EVENT LOG DEFAULT ATTRIBUTE NAMES

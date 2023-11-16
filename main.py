@@ -109,10 +109,12 @@ def approach(setting):
     # Extract settings
     log_path, window, percentiles, trends, resilience_scenario = setting
     # Calculated time series for all features in the resilience scenario
-    # TODO: select lead time version and apply time series smoothing
     data_object = calculate_time_series(log_path, window, resilience_scenario)
+    return None
     # Clean-up data
     data_clean = util.data_clean_up(data_object.metrics_df)
+    # Todo: Apply time series smoothing
+
     # Fit VAR models
     all_diagnostics, all_models = fit_VAR_models(data_object, data_clean, resilience_scenario, percentiles, trends)
     # Models' adequacy check
@@ -247,8 +249,8 @@ if __name__ == "__main__":
     # Parse arguments
     path_to_log, f_kpi, f_disr, f_add = util.parse_arguments()
     # Call the main function with the collected arguments
-    main(path_to_log, f_kpi, f_disr, f_add)
-    #analysis_of_disruptions(path_to_log, f_kpi, f_disr, f_add)
+    #main(path_to_log, f_kpi, f_disr, f_add)
+    analysis_of_disruptions(path_to_log, f_kpi, f_disr, f_add)
     timing.report()
     # Close the program
     sys.exit()
