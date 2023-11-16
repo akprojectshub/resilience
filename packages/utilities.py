@@ -319,8 +319,8 @@ def remove_workup_and_cool_down_phases(data, q_level):
 def data_smoothing(data_clean):
     alpha = 0.6
     data_clean_smoothed = data_clean.ewm(alpha=alpha, adjust=False).mean()
-    visual.plot_process_subfeatures(data_clean, file_name=f'Before smoothing')
-    visual.plot_process_subfeatures(data_clean_smoothed, file_name=f'After smoothing (alpha={alpha})')
+    #visual.plot_process_subfeatures(data_clean, file_name=f'Before smoothing')
+    #visual.plot_process_subfeatures(data_clean_smoothed, file_name=f'After smoothing (alpha={alpha})')
 
     return data_clean_smoothed
 
