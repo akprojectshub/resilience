@@ -107,17 +107,7 @@ def get_sign(num):
         return 0
 
 
-def split_data_cross_validation(log_object, data, split_par: int = config.SPLIT_PAR):
-    trace_start_moments = [trace[0][config.DEFAULT_TIMESTAMP_ATTR] for trace in log_object.log]
-    total_traces = len(trace_start_moments)
-    split_trace_moment = trace_start_moments[int(split_par * total_traces)]
-    idx = data.index.get_indexer([split_trace_moment], method='nearest')[0]
-    data_train = data.iloc[:idx]
-    data_test = data.iloc[idx:]
-    return data_train, data_test
-
-
-def split_data(log_object, data, split_par: int = config.SPLIT_PAR):
+def split_data(log_object, data, split_par: int = 0.7):
     trace_start_moments = [trace[0][config.DEFAULT_TIMESTAMP_ATTR] for trace in log_object.log]
     total_traces = len(trace_start_moments)
     split_trace_moment = trace_start_moments[int(split_par * total_traces)]
@@ -325,6 +315,14 @@ def remove_workup_and_cool_down_phases(data, q_level):
     result = data[warm_up_cut_window:cool_down_cut_window]
 
     return result
+
+def data_smoothing(data_clean):
+    alpha = 0.6
+    data_clean_smoothed = data_clean.ewm(alpha=alpha, adjust=False).mean()
+    visual.plot_process_subfeatures(data_clean, file_name=f'Before smoothing')
+    visual.plot_process_subfeatures(data_clean_smoothed, file_name=f'After smoothing (alpha={alpha})')
+
+    return data_clean_smoothed
 
 
 def data_clean_up(data_initial):
