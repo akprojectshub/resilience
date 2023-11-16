@@ -161,13 +161,13 @@ class EventLogClass:
         else:
             case_lead_time_calc = self.calc_lt_n_last(case_lead_time_sort, log_portion, ema)
 
-        metric_key = f'{config.lead_time}'
-        if log_portion is not None:
-            metric_key += f'_{log_portion}'
-            if ema is not None:
-                metric_key += f'_{ema}_before'
+        # metric_key = f'{config.lead_time}'
+        # if log_portion is not None:
+        #     metric_key += f'_{log_portion}'
+        #     if ema is not None:
+        #         metric_key += f'_{ema}_before'
 
-        self.set_calc_feature(case_lead_time_calc, metric_key)
+        self.set_calc_feature(case_lead_time_calc, config.lead_time)
 
         return None
 
