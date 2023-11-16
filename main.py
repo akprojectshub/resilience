@@ -196,6 +196,8 @@ def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None):
     settings = creat_settings(log_paths, configurations, resilience_scenario)
 
     for setting in settings:
+        #log_path, window, percentiles, trends, resilience_scenario = setting
+        #if log_path.name == 'bpic_15_municipality_2.xes' and window == 'SM':
         diagnostics, forecast_accuracy, irf_results = approach(setting)
         all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
         all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy], ignore_index=True)
@@ -249,7 +251,7 @@ if __name__ == "__main__":
     path_to_log, f_kpi, f_disr, f_add = util.parse_arguments()
     # Call the main function with the collected arguments
     main(path_to_log, f_kpi, f_disr, f_add)
-    analysis_of_disruptions(path_to_log, f_kpi, f_disr, f_add)
+    #analysis_of_disruptions(path_to_log, f_kpi, f_disr, f_add)
     timing.report()
     # Close the program
     sys.exit()
