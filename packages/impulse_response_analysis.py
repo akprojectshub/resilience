@@ -11,6 +11,7 @@ def create_irf_report(resilience_measures, all_diagnostics, tol_level):
     report[IRAfields.tol_level.value] = tol_level
 
     result = pd.DataFrame()
+
     for index, values in resilience_measures.iterrows():
         report_copy = report.copy(deep=True)
         for column_name, value in values.items():
@@ -29,8 +30,7 @@ def get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol
 def get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario):
     result = pd.DataFrame()
 
-    kpi = \
-    [feature for feature in opt_irf.model.names if feature in resilience_scenario[ResilienceScenarioSets.kpi.value]][0]
+    kpi = [feature for feature in opt_irf.model.names if feature in resilience_scenario[ResilienceScenarioSets.kpi.value]][0]
     kpi_index = opt_irf.model.names.index(kpi)
 
     for feature_index, feature in enumerate(opt_irf.model.names):
@@ -47,11 +47,13 @@ def get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scena
 
 
 def get_irf_analysis(opt_model, forecast_horizon):
+    ir_analysis_successful = False
     try:
         irf_results_local = opt_model.irf(forecast_horizon)
-        return irf_results_local
+        return irf_results_local, ir_analysis_successful
     except:
-        return print("IRAnalysis failed!")
+        print("IRAnalysis failed!")
+        return None, ir_analysis_successful
 
 
 def rescale_response_values(irf_values, shocks):
@@ -110,42 +112,59 @@ def get_resilience_measure_new(irf_values_scaled, tol_deviation, resilience_scen
 
 def get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario):
     result_df_all = pd.DataFrame()
-    for feature, response_values in irf_values_scaled.iterrows():
-        deviation_periods = [i for i, v in enumerate(response_values.values) if abs(v) > tol_deviation]
-        if deviation_periods:
-            time_to_impact = deviation_periods[0]
-            recovery_moment = deviation_periods[-1]
-            recovery_time = recovery_moment - time_to_impact + 1
-            max_deviation_index, max_deviation_value = max(enumerate(response_values.values), key=lambda x: abs(x[1]))
-            max_impact = max_deviation_value
-            max_impact_moment = max_deviation_index
-            cum_loss = response_values[deviation_periods].cumsum().iloc[-1]
-        else:
-            time_to_impact = 0
-            recovery_moment = 0
-            recovery_time = 0
-            max_impact = 0
-            max_impact_moment = 0
-            cum_loss = 0
 
-        result = {}
-        result[IRAfields.tol_deviation.value] = tol_deviation
-        if isinstance(feature, str) or isinstance(feature, Timestamp):
-            result[IRAfields.feature_impulse.value] = str(feature)
-        else:
-            result[IRAfields.feature_impulse.value] = str(feature[1])
-            result[IRAfields.feature_impulse_moment.value] = str(feature[0])
-        result[IRAfields.feature_response.value] = list(resilience_scenario[ResilienceScenarioSets.kpi.value])[0]
-        result[IRAfields.time_to_impact.value] = time_to_impact
-        result[IRAfields.time_to_recovery.value] = recovery_moment
-        result[IRAfields.recovery_time.value] = recovery_time
-        result[IRAfields.max_impact.value] = max_impact
-        result[IRAfields.max_impact_moment.value] = max_impact_moment
-        result[IRAfields.cum_loss.value] = cum_loss
-        result_df = pd.DataFrame(result, index=[feature])
-        result_df_all = pd.concat([result_df_all, result_df], ignore_index=False)
+    if irf_values_scaled is None:
+        time_to_impact = 'failed'
+        recovery_moment = 'failed'
+        recovery_time = 'failed'
+        max_impact = 'failed'
+        max_impact_moment = 'failed'
+        cum_loss = 'failed'
+        result_df_all = set_ir_analysis_results(tol_deviation, 'failed', resilience_scenario, time_to_impact,
+                                            recovery_moment, recovery_time, max_impact, max_impact_moment, cum_loss)
+    else:
+        for feature, response_values in irf_values_scaled.iterrows():
+            deviation_periods = [i for i, v in enumerate(response_values.values) if abs(v) > tol_deviation]
+            if deviation_periods:
+                time_to_impact = deviation_periods[0]
+                recovery_moment = deviation_periods[-1]
+                recovery_time = recovery_moment - time_to_impact + 1
+                max_deviation_index, max_deviation_value = max(enumerate(response_values.values), key=lambda x: abs(x[1]))
+                max_impact = max_deviation_value
+                max_impact_moment = max_deviation_index
+                cum_loss = response_values[deviation_periods].cumsum().iloc[-1]
+            else:
+                time_to_impact = 0
+                recovery_moment = 0
+                recovery_time = 0
+                max_impact = 0
+                max_impact_moment = 0
+                cum_loss = 0
+
+            result_df = set_ir_analysis_results(tol_deviation, feature, resilience_scenario, time_to_impact, recovery_moment,
+                                    recovery_time, max_impact, max_impact_moment, cum_loss)
+            result_df_all = pd.concat([result_df_all, result_df], ignore_index=False)
 
     return result_df_all
+
+def set_ir_analysis_results(tol_deviation, feature, resilience_scenario, time_to_impact, recovery_moment, recovery_time, max_impact, max_impact_moment, cum_loss):
+    result = {}
+    result[IRAfields.tol_deviation.value] = tol_deviation
+    if isinstance(feature, str) or isinstance(feature, Timestamp):
+        result[IRAfields.feature_impulse.value] = str(feature)
+    else:
+        result[IRAfields.feature_impulse.value] = str(feature[1])
+        result[IRAfields.feature_impulse_moment.value] = str(feature[0])
+    result[IRAfields.feature_response.value] = list(resilience_scenario[ResilienceScenarioSets.kpi.value])[0]
+    result[IRAfields.time_to_impact.value] = time_to_impact
+    result[IRAfields.time_to_recovery.value] = recovery_moment
+    result[IRAfields.recovery_time.value] = recovery_time
+    result[IRAfields.max_impact.value] = max_impact
+    result[IRAfields.max_impact_moment.value] = max_impact_moment
+    result[IRAfields.cum_loss.value] = cum_loss
+    result_df = pd.DataFrame(result, index=[feature])
+
+    return result_df
 
 
 def set_feature_impulse_shocks(opt_model):
@@ -165,12 +184,17 @@ def resilience_analysis_standard(resilience_scenario,
 
     opt_model = get_opt_model(all_diagnostics, all_models)
     forecast_horizon_max = int(round(opt_model.nobs * forecast_horizon, 0))
-    opt_irf = get_irf_analysis(opt_model, forecast_horizon_max)
-    irf_values = get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario)
-    feature_impulse_shocks = set_feature_impulse_shocks(opt_model)
-    irf_values_scaled = rescale_response_values(irf_values, feature_impulse_shocks)
-    tol_deviation = get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level)
-    resilience_measures = get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario)
-    report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
+    opt_irf, ir_analysis_successful = get_irf_analysis(opt_model, forecast_horizon_max)
+
+    if ir_analysis_successful:
+        irf_values = get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario)
+        feature_impulse_shocks = set_feature_impulse_shocks(opt_model)
+        irf_values_scaled = rescale_response_values(irf_values, feature_impulse_shocks)
+        tol_deviation = get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level)
+        resilience_measures = get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario)
+        report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
+    else:
+        resilience_measures = get_resilience_measure(None, 'failed', resilience_scenario)
+        report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
 
     return report
