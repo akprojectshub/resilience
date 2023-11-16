@@ -22,10 +22,10 @@ FEATURES_A = {}
 ###################################################################
 # HYPERPARAMETERS
 ###################################################################
-#WINDOWS = ['D', '4D', 'W', 'SM', 'M']
-WINDOWS = ['W']
-#PERCENTILES = [0.01, 0.05, 0.1, 0.15, 0.2]
-PERCENTILES = [0.2]
+WINDOWS = ['D', '4D', 'W', 'SM', 'M']
+#WINDOWS = ['W']
+PERCENTILES = [0.01, 0.05, 0.1, 0.15, 0.2]
+#PERCENTILES = [0.2]
 TRENDS = ["n", "c", "ct"]
 
 ###################################################################
@@ -34,8 +34,7 @@ TRENDS = ["n", "c", "ct"]
 FILE_NAME = 'na'
 INTERIM_USE = True
 INTERIM_SAVE = True
-PLOTTING = True
-SPLIT_PAR = 0.7
+PLOTTING = False
 
 ###################################################################
 # TIMEFRAMING
@@ -61,7 +60,6 @@ INTERIM_CALC_DIR = os.path.join("interim")
 ###################################################################
 # DEFAULT ABBREVIATIONS FOR FEATURES
 ###################################################################
-#lead_time = 'lead_time_0.03'
 lead_time = 'lead_time'
 active_cases = 'act_c'
 arrival_rate = 'arr_r'
