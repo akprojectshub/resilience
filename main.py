@@ -82,8 +82,7 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
                 data_clean_train_temp = data_clean_train[feature_combi]
                 for trend in trends:
                     try:
-                        model = VAR(data_clean_train_temp)
-                        model_fitted = model.fit(ic='aic', verbose=False, trend=trend)
+                        model_fitted = VAR(data_clean_train_temp).fit(ic='aic', verbose=False, trend=trend)
                         all_models.append([model_id, model_fitted, disruptions, data_clean_train, data_clean_test])
                         diagnostics = model_diagnostics(log_object, model_fitted, trend, percentile, model_id)
                         all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
