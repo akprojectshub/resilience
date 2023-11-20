@@ -20,16 +20,16 @@ from sklearn.model_selection import TimeSeriesSplit
 
 def model_adequacy_check(all_diagnostics):
     # check model adequacy and accept or reject it
+
+    if all_diagnostics.empty:
+        return all_diagnostics, False
+
+    all_diagnostics[Diagnostics.model_accepted.value] = 'no'
     for i, row in all_diagnostics.iterrows():
         if row[Diagnostics.is_stable.value] is True and row[Diagnostics.test_white.value] == 'fail to reject H_0':
             all_diagnostics.loc[i, Diagnostics.model_accepted.value] = 'yes'
-        else:
-            all_diagnostics.loc[i, Diagnostics.model_accepted.value] = 'no'
 
-    adequate_model_found = False
-    adequate_models = all_diagnostics[all_diagnostics[Diagnostics.model_accepted.value] == 'yes']
-    if not adequate_models.empty:
-        adequate_model_found = True
+    adequate_model_found = any(all_diagnostics[Diagnostics.model_accepted.value] == 'yes')
 
     return all_diagnostics, adequate_model_found
 
