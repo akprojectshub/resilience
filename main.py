@@ -26,7 +26,7 @@ def model_adequacy_check(all_diagnostics):
 
     all_diagnostics[Diagnostics.model_accepted.value] = 'no'
     for i, row in all_diagnostics.iterrows():
-        if row[Diagnostics.is_stable.value] is True and row[Diagnostics.test_white.value] == 'fail to reject H_0':
+        if row[Diagnostics.is_stable.value] is True and row[Diagnostics.is_white_noise.value] == 'fail to reject H_0':
             all_diagnostics.loc[i, Diagnostics.model_accepted.value] = 'yes'
 
     adequate_model_found = any(all_diagnostics[Diagnostics.model_accepted.value] == 'yes')
