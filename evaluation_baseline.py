@@ -211,12 +211,15 @@ def check_stationarity_DF_test(ar_model, significance=0.05):
     return adf, pval, usedlag, nobs, crit_vals, icbest, stationary
 
 def accuracy_analysis(all_models, data_object, max_forecast_period_percent: float = 0.05):
+
     forecast_accuracy_all = pd.DataFrame()
     for model_info in all_models:
         model_id, ar_model, train_set, test_set, percentile, trend = model_info
-        max_forecast_period = max(1, int(len(train_set) * max_forecast_period_percent))
+        #max_forecast_period = max(1, int(len(train_set) * max_forecast_period_percent))
+        # TODO: change mack to relative max_forecast_period?
+        max_forecast_period = 10
         forecast_accuracy = calc_forecast_accuracy(ar_model, train_set, test_set, max_forecast_period, data_object)
-        forecast_accuracy = create_AR_model_report(forecast_accuracy, data_object, ar_model, percentile, trend, model_id)
+        forecast_accuracy = create_AR_model_report(forecast_accuracy, data_object, ar_model, percentile, trend, model_id,  train_set, test_set)
         forecast_accuracy_all = pd.concat([forecast_accuracy_all, forecast_accuracy], ignore_index=True)
 
     return forecast_accuracy_all

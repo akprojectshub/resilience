@@ -77,7 +77,7 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
             data_clean_train = data.iloc[train_index]
             data_clean_test = data.iloc[test_index]
             disruptions = util.detect_actual_disruption(data, resilience_scenario)
-            scope_features = util.generate_feature_combinations(resilience_scenario, only_base=False)
+            scope_features = util.generate_feature_combinations(resilience_scenario, only_base=True)
             for feature_combi in scope_features:
                 data_clean_train_temp = data_clean_train[feature_combi]
                 for trend in trends:

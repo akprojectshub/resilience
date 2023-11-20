@@ -46,7 +46,7 @@ def calc_forecast_accuracy(var_model, train_set, test_set, max_forecast_period, 
 
     results_df = pd.concat(results, ignore_index=True)
     results_df[ForecastAccuracy.train_set_size.value] = len(train_set_scope)
-    results_df[ForecastAccuracy.train_set_size_rel.value] = len(train_set_scope)  / len(data_object.log)
+    results_df[ForecastAccuracy.train_set_size_rel.value] = round(len(train_set_scope) / len(data_object.log), 4) *100
 
     return results_df
 
@@ -72,7 +72,8 @@ def accuracy_analysis(all_diagnostics, all_models, data_object, max_forecast_per
     forecast_accuracy_all = pd.DataFrame()
     for model_id in accepted_model_ids:
         var_model, train_set, test_set = util.get_var_model_and_datasets(model_id, all_models)
-        max_forecast_period = max(1, int(len(train_set) * max_forecast_period_percent))
+        #max_forecast_period = max(1, int(len(train_set) * max_forecast_period_percent))
+        max_forecast_period = 10
         forecast_accuracy = calc_forecast_accuracy(var_model, train_set, test_set, max_forecast_period, data_object)
         model_diagnostics = all_diagnostics[all_diagnostics.model_id == model_id].copy(deep=True)
         forecast_accuracy = extend_results_with_model_info(forecast_accuracy, model_diagnostics, var_model)
