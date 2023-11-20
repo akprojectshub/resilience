@@ -159,7 +159,7 @@ def check_autocorrelation(ar_model, significance_value = 0.05):
     return result_df
 
 
-def create_AR_model_report(forecast_accuracy, data_object, ar_model, percentile, trend, model_id):
+def create_AR_model_report(forecast_accuracy, data_object, ar_model, percentile, trend, model_id, train_set, test_set):
     forecast_accuracy[Diagnostics.log_name.value] = data_object.log_name
     forecast_accuracy[Diagnostics.window.value] = data_object.step_freq
     forecast_accuracy[Diagnostics.model_id.value] = model_id
@@ -170,10 +170,9 @@ def create_AR_model_report(forecast_accuracy, data_object, ar_model, percentile,
     forecast_accuracy[Diagnostics.bic.value] = round(ar_model.bic, 2)
     forecast_accuracy[Diagnostics.fpe.value] = round(ar_model.fpe, 2)
     forecast_accuracy[Diagnostics.hqic.value] = round(ar_model.hqic, 2)
-    forecast_accuracy[ForecastAccuracy.train_set_size.value] = int(ar_model.nobs)
-    forecast_accuracy[ForecastAccuracy.train_set_size_rel.value] = round(ar_model.nobs / len(data_object.log), 2)
+    forecast_accuracy[ForecastAccuracy.train_set_size.value] = len(train_set)
+    forecast_accuracy[ForecastAccuracy.train_set_size_rel.value] = round(len(test_set) / len(data_object.log), 4) *100
     forecast_accuracy['P-values'] = str(ar_model.pvalues.to_dict())
-
     # Check noise whiteness
     autocorr_results = check_autocorrelation(ar_model)
     forecast_accuracy['Autocorr Ljung_Box test (p-values)'] = str(autocorr_results.lb_pvalue.values)
