@@ -58,8 +58,8 @@ def extend_results_with_model_info(results_df, model_diagnostics, var_model):
     results_df[Diagnostics.window.value] = model_diagnostics[Diagnostics.window.value].iloc[0]
     results_df[Diagnostics.wucd.value] = model_diagnostics[Diagnostics.wucd.value].iloc[0]
     results_df[Diagnostics.trend.value] = model_diagnostics[Diagnostics.trend.value].iloc[0]
-    results_df[Diagnostics.var_p.value] = model_diagnostics[Diagnostics.var_p.value].iloc[0]
-    results_df[Diagnostics.var_p.value] = model_diagnostics[Diagnostics.var_p.value].iloc[0]
+    results_df[Diagnostics.model_order.value] = model_diagnostics[Diagnostics.model_order.value].iloc[0]
+    results_df[Diagnostics.model_order.value] = model_diagnostics[Diagnostics.model_order.value].iloc[0]
     results_df[Diagnostics.features_model_name.value] = str(var_model.names)
 
     return results_df
