@@ -32,7 +32,7 @@ TRENDS = ["n", "c", "ct"]
 # GLOBAL VARIABLES
 ###################################################################
 FILE_NAME = 'na'
-INTERIM_USE = False
+INTERIM_USE = True
 INTERIM_SAVE = True
 PLOTTING = False
 
