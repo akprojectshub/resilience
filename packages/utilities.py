@@ -449,6 +449,8 @@ def process_argument(arg, default=None):
         return default
     elif ',' in arg:
         return {arg.split(',')}
+    elif not arg:
+        return {}
     else:
         return {arg}
 
