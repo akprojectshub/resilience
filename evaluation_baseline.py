@@ -22,6 +22,9 @@ from sklearn.model_selection import TimeSeriesSplit
 from packages.forecast_evaluation import calc_forecast_accuracy_measures
 from statsmodels.tsa.stattools import adfuller
 import ast
+from packages.utilities import creat_settings
+from main import define_resilience_scenario
+
 
 
 def fit_AR_model(data, maxlag=None, trend='c'):
@@ -82,28 +85,28 @@ def calculate_time_series(log_path, window, resilience_scenario):
     return log_object
 
 
-def fit_AR_models(log_object, data_clean, resilience_scenario, percentiles, trends):
+def fit_AR_models(log_object, data_clean, resilience_scenario, percentiles, trends, model_id):
     all_models = []
-    model_id = 1
 
     for percentile in percentiles:
         data = util.remove_workup_and_cool_down_phases(data_clean, q_level=percentile)
-        tscv = TimeSeriesSplit(n_splits=5)
-        for train_index, test_index in tscv.split(data):
-            data_clean_train = data.iloc[train_index]
-            data_clean_test = data.iloc[test_index]
-            data_clean_train_temp = data_clean_train[list(resilience_scenario[ResilienceScenarioSets.kpi.value])]
-            for trend in trends:
-                try:
-                    model_fitted = fit_AR_model(data_clean_train_temp, maxlag=None, trend=trend)
-                    all_models.append([model_id, model_fitted, data_clean_train, data_clean_test, percentile, trend])
-                    model_id += 1
-                except:
-                    print(f"Cannot fit a VAR model for '{log_object.log_name}:"
-                          f" {log_object.step_freq}, {trend}, {percentile}")
-                    continue
+        data_clean_train, data_clean_test = util.split_data(log_object, data)
+        #tscv = TimeSeriesSplit(n_splits=5)
+        #for train_index, test_index in tscv.split(data):
+        #data_clean_train = data.iloc[train_index]
+        #data_clean_test = data.iloc[test_index]
+        data_clean_train_temp = data_clean_train[list(resilience_scenario[ResilienceScenarioSets.kpi.value])]
+        for trend in trends:
+            try:
+                model_fitted = fit_AR_model(data_clean_train_temp, maxlag=None, trend=trend)
+                model_id += 1
+                all_models.append([model_id, model_fitted, data_clean_train, data_clean_test, percentile, trend])
+            except:
+                print(f"Cannot fit a VAR model for '{log_object.log_name}:"
+                      f" {log_object.step_freq}, {trend}, {percentile}")
+                continue
 
-    return all_models
+    return all_models, model_id
 
 
 
@@ -227,29 +230,38 @@ def accuracy_analysis(all_models, data_object, max_forecast_period_percent: floa
 
 
 
-def approach(setting):
-    # Extract settings
-    log_path, window, percentiles, trends, resilience_scenario = setting
-    # Calculated time series for all features in the resilience scenario
-    data_object = calculate_time_series(log_path, window, resilience_scenario)
-    # Clean-up data
-    data_clean = util.data_clean_up(data_object.metrics_df)
-    # Data smoothing
-    data_clean_smoothed = util.data_smoothing(data_clean)
-    # Fit AR models
-    all_models = fit_AR_models(data_object, data_clean_smoothed, resilience_scenario, percentiles, trends)
+def approach(settings):
+    all_forecast_accuracy = pd.DataFrame()
+    all_models = []
+    model_id = 0
 
-    forecast_accuracy = accuracy_analysis(all_models, data_object)
+    for setting in settings:
+        # Extract settings
+        log_path, window, percentiles, trends, resilience_scenario = setting
+        # Calculated time series for all features in the resilience scenario
+        data_object = calculate_time_series(log_path, window, resilience_scenario)
+        # Clean-up data
+        data_clean = util.data_clean_up(data_object.metrics_df)
+        # Apply time series smoothing
+        data_clean_smoothed = util.data_smoothing(data_clean)
+        # Fit AR models
+        models, model_id = fit_AR_models(data_object, data_clean_smoothed, resilience_scenario, percentiles, trends, model_id)
+        forecast_accuracy = accuracy_analysis(models, data_object)
+        all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy], ignore_index=True)
+        all_models.extend(models)
 
-    # Check model adequacy
-    forecast_accuracy = select_best_model(forecast_accuracy, all_models, data_object)
 
-    return forecast_accuracy
+    # Check model adequacy and select opt model
+    opt_forecast_accuracy = select_best_model(all_forecast_accuracy)
+
+    return opt_forecast_accuracy
 
 
-def select_best_model(forecast_accuracy, all_models, data_object):
+def select_best_model(forecast_accuracy):
     forecast_accuracy[Diagnostics.model_optimal.value] = False
     scope = forecast_accuracy[(forecast_accuracy[Diagnostics.is_white_noise.value] == True) & (forecast_accuracy[Diagnostics.is_stable.value] == True)]
+    if scope.empty:
+        return forecast_accuracy
     optimal_model_index = scope.aic.idxmin()
     model_id_opt = scope.loc[optimal_model_index].model_id
     index_rows = forecast_accuracy[forecast_accuracy.model_id == model_id_opt].index
@@ -267,27 +279,6 @@ def paths_to_logs(path_to_log):
     return log_paths
 
 
-def creat_settings(log_paths, configurations, resilience_scenario):
-    settings = []
-    for path in log_paths:
-        for window in configurations[ConfigurationNames.window.value]:
-            setting = [path, window,
-                       configurations[ConfigurationNames.percentile.value],
-                       configurations[ConfigurationNames.trend.value],
-                       resilience_scenario]
-            settings.append(setting)
-    return settings
-
-
-def define_resilience_scenario(f_performance, f_disruption, f_additional):
-    f_kpi = util.process_argument(f_performance, default=config.f_performance)
-    f_disr = util.process_argument(f_disruption, default={})
-    f_add = util.process_argument(f_additional, default={})
-    resilience_scenario = {ResilienceScenarioSets.kpi.value: f_kpi,
-                           ResilienceScenarioSets.f_disruptions.value: f_disr,
-                           ResilienceScenarioSets.f_additionals.value: f_add}
-
-    return resilience_scenario
 
 
 def set_approach_configuration(windows=config.WINDOWS,
@@ -300,13 +291,12 @@ def set_approach_configuration(windows=config.WINDOWS,
     return configurations
 
 
-def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None):
+def main(path_to_log, f_perf=None, f_disr=None, f_add=None):
     all_forecast_accuracy = pd.DataFrame()
-
     # Set approach configurations
     configurations = set_approach_configuration()
     # Set approach input: resilience scenario and paths to logs
-    # TODO: imporve resilience scenario instantiation: !!! terminal input vs default input
+    # TODO: improve resilience scenario instantiation: !!! terminal input vs default input
     resilience_scenario = define_resilience_scenario(f_perf, f_disr, f_add)
     # Set approach input: paths to logs
     log_paths = paths_to_logs(path_to_log)
@@ -315,8 +305,7 @@ def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None):
 
     for setting in settings:
         forecast_accuracy = approach(setting)
-        all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy], ignore_index=True)
-
+        all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy])
     save_results(all_forecast_accuracy, 'results_baseline_forecast_accuracy')
 
     return None
@@ -331,7 +320,7 @@ if __name__ == "__main__":
     # Parse arguments
     path_to_log, f_perf, f_disr, f_add = util.parse_arguments()
     # Call the main function with the collected arguments
-    main(path_to_log, f_perf='lead_time', f_disr=None, f_add=None)
+    main(path_to_log, f_perf='lead_time', f_disr={}, f_add={})
     #analysis_of_disruptions(path_to_log, f_kpi, f_disr, f_add)
     timing.report()
     # Close the program
