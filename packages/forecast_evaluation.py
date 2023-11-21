@@ -66,11 +66,13 @@ def extend_results_with_model_info(results_df, model_diagnostics, var_model):
 
 def accuracy_analysis(all_diagnostics, all_models, data_object, max_forecast_period_percent: float = 0.05):
 
+    forecast_accuracy_all = pd.DataFrame()
+
     # select accepted model ids
     accepted_model_ids = util.get_accepted_model_ids(all_diagnostics)
-    #var_model_id = util.get_optimal_model_id(all_diagnostics)
-    forecast_accuracy_all = pd.DataFrame()
-    for model_id in accepted_model_ids:
+    opt_model_id = util.get_optimal_model_id(all_diagnostics)
+    inscope_model_ids = [opt_model_id]
+    for model_id in inscope_model_ids:
         var_model, train_set, test_set = util.get_var_model_and_datasets(model_id, all_models)
         #max_forecast_period = max(1, int(len(train_set) * max_forecast_period_percent))
         max_forecast_period = 10
