@@ -16,7 +16,7 @@ from sklearn.model_selection import TimeSeriesSplit
 import numpy as np
 import time
 from copy import deepcopy
-from packages.axillary_classes import Disruption, ResilienceScenarioSets
+from packages.axillary_classes import Disruption, ResilienceScenarioSets, ConfigurationNames
 from packages import visualization as visual
 from pm4py.algo.filtering.log.end_activities import end_activities_filter
 from pm4py.algo.filtering.log.start_activities import start_activities_filter
@@ -568,3 +568,18 @@ def get_var_model_and_datasets(model_id, all_models):
     train_data = [item[3] for item in all_models if item[0] == model_id][0]
     test_data = [item[4] for item in all_models if item[0] == model_id][0]
     return  var_model, train_data, test_data
+
+
+def creat_settings(log_paths, configurations, resilience_scenario):
+    all_settings = []
+    for path in log_paths:
+        settings = []
+        for window in configurations[ConfigurationNames.window.value]:
+            setting = [path, window,
+                       configurations[ConfigurationNames.percentile.value],
+                       configurations[ConfigurationNames.trend.value],
+                       resilience_scenario]
+            settings.append(setting)
+        all_settings.append(settings)
+
+    return all_settings
