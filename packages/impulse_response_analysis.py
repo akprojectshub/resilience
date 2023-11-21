@@ -47,12 +47,13 @@ def get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scena
 
 
 def get_irf_analysis(opt_model, forecast_horizon):
-    ir_analysis_successful = False
+    ir_analysis_successful = True
     try:
         irf_results_local = opt_model.irf(forecast_horizon)
         return irf_results_local, ir_analysis_successful
     except:
         print("IRAnalysis failed!")
+        ir_analysis_successful = False
         return None, ir_analysis_successful
 
 
