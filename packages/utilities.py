@@ -65,6 +65,7 @@ def detect_actual_disruption(data, resilience_scenario, significance: int = 3):
 
     #features = data.columns.values.tolist()
     features = [value for nested_values in resilience_scenario.values() for value in nested_values]
+    features = [feature for feature in features if feature in data.columns.to_list()]
     for i, feature in enumerate(features):
         # Calculate Z-scores
         z_scores = stats.zscore(data[feature])
