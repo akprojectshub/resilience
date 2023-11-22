@@ -308,10 +308,9 @@ def remove_workup_and_cool_down_phases(data, q_level):
     cool_down_cut_window = in_scope_windows[-1]
     # Print WUCD step evaluation statement
     new_len = len(data[warm_up_cut_window:cool_down_cut_window])
-    print(f"Warm up and cool-down detection step: removed {len(data) - new_len} from {len(data)} "
-          f"(wu: {warm_up_cut_window}, cd: {len(data) - cool_down_cut_window}). "
-          f"Setting: cut-off {q_level}")
-    print()
+    # print(f"WUCD: removed {len(data) - new_len} from {len(data)} "
+    #       f"(wu: {warm_up_cut_window}, cd: {len(data) - cool_down_cut_window}). "
+    #       f"Setting: cut-off {q_level}")
     result = data[warm_up_cut_window:cool_down_cut_window]
 
     return result
