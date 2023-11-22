@@ -38,47 +38,60 @@ def calc_forecast_accuracy(var_model, train_set, test_set, max_forecast_period, 
         forecast = var_model.forecast(y=forecast_input, steps=period)
         forecast_df = pd.DataFrame(forecast, index=test_set_scope.index[:period], columns=test_set_scope.columns)
         forecast_df_kpi = forecast_df[[data_object.kpi]].copy(deep=True).values
-        #actual = test_set_scope[data_object.kpi].values[lag_order:lag_order+period]
         actual = test_set_scope[data_object.kpi].values[:period]
         accuracy_row = calc_forecast_accuracy_measures(actual, forecast_df_kpi)
         accuracy_row['Forecast Period'] = period
         results.append(accuracy_row)
 
     results_df = pd.concat(results, ignore_index=True)
-    results_df[ForecastAccuracy.train_set_size.value] = len(train_set_scope)
-    results_df[ForecastAccuracy.train_set_size_rel.value] = round(len(train_set_scope) / len(data_object.log), 4) *100
+    #results_df[ForecastAccuracy.train_set_size.value] = len(train_set_scope)
+    #results_df[ForecastAccuracy.train_set_size_rel.value] = round(len(train_set_scope) / len(data_object.log), 4) *100
 
     return results_df
 
 
-def extend_results_with_model_info(results_df, model_diagnostics, var_model):
+def extend_results_with_model_info(results_df, all_diagnostics, var_model, model_id):
+    model_diagnostics = all_diagnostics[all_diagnostics.model_id == model_id].copy(deep=True)
 
-    results_df[Diagnostics.model_id.value] = model_diagnostics[Diagnostics.model_id.value].iloc[0]
     results_df[Diagnostics.log_name.value] = model_diagnostics[Diagnostics.log_name.value].iloc[0]
-    results_df[Diagnostics.window.value] = model_diagnostics[Diagnostics.window.value].iloc[0]
-    results_df[Diagnostics.wucd.value] = model_diagnostics[Diagnostics.wucd.value].iloc[0]
-    results_df[Diagnostics.trend.value] = model_diagnostics[Diagnostics.trend.value].iloc[0]
-    results_df[Diagnostics.model_order.value] = model_diagnostics[Diagnostics.model_order.value].iloc[0]
-    results_df[Diagnostics.model_order.value] = model_diagnostics[Diagnostics.model_order.value].iloc[0]
-    results_df[Diagnostics.features_model_name.value] = str(var_model.names)
+
+    #results_df[Diagnostics.model_id.value] = model_diagnostics[Diagnostics.model_id.value].iloc[0]
+    #results_df[Diagnostics.window.value] = model_diagnostics[Diagnostics.window.value].iloc[0]
+    #results_df[Diagnostics.wucd.value] = model_diagnostics[Diagnostics.wucd.value].iloc[0]
+    #results_df[Diagnostics.trend.value] = model_diagnostics[Diagnostics.trend.value].iloc[0]
+    #results_df[Diagnostics.model_order.value] = model_diagnostics[Diagnostics.model_order.value].iloc[0]
+    #results_df[Diagnostics.model_order.value] = model_diagnostics[Diagnostics.model_order.value].iloc[0]
+    #results_df[Diagnostics.features_model_name.value] = str(var_model.names)
 
     return results_df
 
-def accuracy_analysis(all_diagnostics, all_models, data_object, max_forecast_period_percent: float = 0.05):
+def accuracy_analysis(all_diagnostics, all_models, data_object, max_forecast_period: int = 10):
 
     forecast_accuracy_all = pd.DataFrame()
 
-    # select accepted model ids
-    accepted_model_ids = util.get_accepted_model_ids(all_diagnostics)
+    # Select accepted model ids
+    #accepted_model_ids = util.get_accepted_model_ids(all_diagnostics)
     opt_model_id = util.get_optimal_model_id(all_diagnostics)
     inscope_model_ids = [opt_model_id]
+
     for model_id in inscope_model_ids:
         var_model, train_set, test_set = util.get_var_model_and_datasets(model_id, all_models)
-        #max_forecast_period = max(1, int(len(train_set) * max_forecast_period_percent))
-        max_forecast_period = 10
-        forecast_accuracy = calc_forecast_accuracy(var_model, train_set, test_set, max_forecast_period, data_object)
-        model_diagnostics = all_diagnostics[all_diagnostics.model_id == model_id].copy(deep=True)
-        forecast_accuracy = extend_results_with_model_info(forecast_accuracy, model_diagnostics, var_model)
-        forecast_accuracy_all = pd.concat([forecast_accuracy_all, forecast_accuracy])
 
-    return forecast_accuracy_all
+        # Calculate forecast accuracy
+        forecast_accuracy = calc_forecast_accuracy(var_model, train_set, test_set, max_forecast_period, data_object)
+
+        # Extend results with model info
+        forecast_accuracy = extend_results_with_model_info(forecast_accuracy, all_diagnostics, var_model, model_id)
+
+        # Append to the overall dataframe
+        forecast_accuracy_all = pd.concat([forecast_accuracy_all, forecast_accuracy], ignore_index=True)
+
+    # Melt the dataframe to reshape it
+    melted_df = pd.melt(forecast_accuracy_all, id_vars=['Forecast Period', 'log_name'], var_name='Measures',
+                        value_name='Values')
+
+    # Pivot the melted dataframe
+    pivoted_df = melted_df.pivot_table(index=['log_name', 'Measures'], columns='Forecast Period',
+                                       values='Values').reset_index()
+
+    return pivoted_df
