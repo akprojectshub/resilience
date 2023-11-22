@@ -24,13 +24,13 @@ from statsmodels.tsa.stattools import adfuller
 import ast
 from packages.utilities import creat_settings
 from main import define_resilience_scenario
-
+from pathlib import Path
 
 
 def fit_AR_model(data, maxlag=None, trend='c'):
     if maxlag is None:
         nobs = len(data)
-        #maxlag = int(12 * (nobs / 100.) ** (1. / 4))
+        # maxlag = int(12 * (nobs / 100.) ** (1. / 4))
         maxlag = 5
 
     ar_model_order = ar_select_order(data, maxlag=maxlag, glob=True)
@@ -91,10 +91,10 @@ def fit_AR_models(log_object, data_clean, resilience_scenario, percentiles, tren
     for percentile in percentiles:
         data = util.remove_workup_and_cool_down_phases(data_clean, q_level=percentile)
         data_clean_train, data_clean_test = util.split_data(log_object, data)
-        #tscv = TimeSeriesSplit(n_splits=5)
-        #for train_index, test_index in tscv.split(data):
-        #data_clean_train = data.iloc[train_index]
-        #data_clean_test = data.iloc[test_index]
+        # tscv = TimeSeriesSplit(n_splits=5)
+        # for train_index, test_index in tscv.split(data):
+        # data_clean_train = data.iloc[train_index]
+        # data_clean_test = data.iloc[test_index]
         data_clean_train_temp = data_clean_train[list(resilience_scenario[ResilienceScenarioSets.kpi.value])]
         for trend in trends:
             try:
@@ -109,9 +109,7 @@ def fit_AR_models(log_object, data_clean, resilience_scenario, percentiles, tren
     return all_models, model_id
 
 
-
 def calc_forecast_accuracy(ar_model, train_set, test_set, max_forecast_period, data_object):
-
     results = []
 
     test_set_scope = test_set[data_object.kpi].to_frame()
@@ -132,7 +130,6 @@ def calc_forecast_accuracy(ar_model, train_set, test_set, max_forecast_period, d
 
 
 def extend_results_with_model_info(results_df, var_model):
-
     results_df[Diagnostics.model_id.value] = model_diagnostics[Diagnostics.model_id.value].iloc[0]
     results_df[Diagnostics.log_name.value] = model_diagnostics[Diagnostics.log_name.value].iloc[0]
     results_df[Diagnostics.window.value] = model_diagnostics[Diagnostics.window.value].iloc[0]
@@ -145,7 +142,7 @@ def extend_results_with_model_info(results_df, var_model):
     return results_df
 
 
-def check_autocorrelation(ar_model, significance_value = 0.05):
+def check_autocorrelation(ar_model, significance_value=0.05):
     result_df = acorr_ljungbox(ar_model.resid, lags=ar_model.ar_lags, return_df=True)
     # The Ljung–Box test may be defined as:
     # H_{0}: The data are independently distributed (i.e. the correlations in the population from which the sample is taken are 0, so that any observed correlations in the data result from randomness of the sampling process).
@@ -174,7 +171,7 @@ def create_AR_model_report(forecast_accuracy, data_object, ar_model, percentile,
     forecast_accuracy[Diagnostics.fpe.value] = round(ar_model.fpe, 2)
     forecast_accuracy[Diagnostics.hqic.value] = round(ar_model.hqic, 2)
     forecast_accuracy[ForecastAccuracy.train_set_size.value] = len(train_set)
-    forecast_accuracy[ForecastAccuracy.train_set_size_rel.value] = round(len(test_set) / len(data_object.log), 4) *100
+    forecast_accuracy[ForecastAccuracy.train_set_size_rel.value] = round(len(test_set) / len(data_object.log), 4) * 100
     forecast_accuracy['P-values'] = str(ar_model.pvalues.to_dict())
     # Check noise whiteness
     autocorr_results = check_autocorrelation(ar_model)
@@ -195,6 +192,7 @@ def create_AR_model_report(forecast_accuracy, data_object, ar_model, percentile,
 
     return forecast_accuracy
 
+
 def check_stationarity_DF_test(ar_model, significance=0.05):
     # Augmented Dickey-Fuller Test - The Augmented Dickey-Fuller test is one of the most popular tests to check for stationarity. It tests the below hypothesis.
     # Null Hypothesis, H0: The time series is not stationary.
@@ -213,21 +211,20 @@ def check_stationarity_DF_test(ar_model, significance=0.05):
 
     return adf, pval, usedlag, nobs, crit_vals, icbest, stationary
 
-def accuracy_analysis(all_models, data_object, max_forecast_period_percent: float = 0.05):
 
+def accuracy_analysis(all_models, data_object, max_forecast_period_percent: float = 0.05):
     forecast_accuracy_all = pd.DataFrame()
     for model_info in all_models:
         model_id, ar_model, train_set, test_set, percentile, trend = model_info
-        #max_forecast_period = max(1, int(len(train_set) * max_forecast_period_percent))
+        # max_forecast_period = max(1, int(len(train_set) * max_forecast_period_percent))
         # TODO: change mack to relative max_forecast_period?
         max_forecast_period = 10
         forecast_accuracy = calc_forecast_accuracy(ar_model, train_set, test_set, max_forecast_period, data_object)
-        forecast_accuracy = create_AR_model_report(forecast_accuracy, data_object, ar_model, percentile, trend, model_id,  train_set, test_set)
+        forecast_accuracy = create_AR_model_report(forecast_accuracy, data_object, ar_model, percentile, trend,
+                                                   model_id, train_set, test_set)
         forecast_accuracy_all = pd.concat([forecast_accuracy_all, forecast_accuracy], ignore_index=True)
 
     return forecast_accuracy_all
-
-
 
 
 def approach(settings):
@@ -245,11 +242,11 @@ def approach(settings):
         # Apply time series smoothing
         data_clean_smoothed = util.data_smoothing(data_clean)
         # Fit AR models
-        models, model_id = fit_AR_models(data_object, data_clean_smoothed, resilience_scenario, percentiles, trends, model_id)
+        models, model_id = fit_AR_models(data_object, data_clean_smoothed, resilience_scenario, percentiles, trends,
+                                         model_id)
         forecast_accuracy = accuracy_analysis(models, data_object)
         all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy], ignore_index=True)
         all_models.extend(models)
-
 
     # Check model adequacy and select opt model
     opt_forecast_accuracy = select_best_model(all_forecast_accuracy)
@@ -259,7 +256,8 @@ def approach(settings):
 
 def select_best_model(forecast_accuracy):
     forecast_accuracy[Diagnostics.model_optimal.value] = False
-    scope = forecast_accuracy[(forecast_accuracy[Diagnostics.is_white_noise.value] == True) & (forecast_accuracy[Diagnostics.is_stable.value] == True)]
+    scope = forecast_accuracy[(forecast_accuracy[Diagnostics.is_white_noise.value] == True) & (
+            forecast_accuracy[Diagnostics.is_stable.value] == True)]
     if scope.empty:
         return forecast_accuracy
     optimal_model_index = scope.aic.idxmin()
@@ -277,8 +275,6 @@ def paths_to_logs(path_to_log):
     else:
         log_paths = [path_to_log]
     return log_paths
-
-
 
 
 def set_approach_configuration(windows=config.WINDOWS,
@@ -321,13 +317,7 @@ if __name__ == "__main__":
     path_to_log, f_perf, f_disr, f_add = util.parse_arguments()
     # Call the main function with the collected arguments
     main(path_to_log, f_perf='lead_time', f_disr={}, f_add={})
-    #analysis_of_disruptions(path_to_log, f_kpi, f_disr, f_add)
+    # analysis_of_disruptions(path_to_log, f_kpi, f_disr, f_add)
     timing.report()
     # Close the program
     sys.exit()
-
-
-
-
-
-
