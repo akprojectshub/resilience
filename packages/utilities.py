@@ -454,17 +454,17 @@ def process_argument(arg, default=None):
         return {arg}
 
 
-def load_event_log_names_new(accepted_extension: str = '*.xes'):
+def load_event_log_names_new(accepted_extension: str = '*.xes', exclude_folder: str = 'archive'):
     input_dir = Path(config.DEFAULT_INPUT_DIR)
 
     # Use rglob to recursively find all files with a specified extension
     files = input_dir.rglob(accepted_extension)
 
-    list_of_files = {file for file in files}
+    # Filter for files with the specified extension
+    list_of_files = [file for file in files if file.is_file() and exclude_folder not in file.parts]
 
     if not list_of_files:
-        print("The input directory is empty")
-        sys.exit()
+        raise FileNotFoundError("No files found with the specified extension in the input directory.")
 
     return list(list_of_files)
 
