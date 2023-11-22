@@ -319,14 +319,66 @@ def main(path_to_log, f_perf=None, f_disr=None, f_add=None):
     # Set approach input: paths to logs
     log_paths = paths_to_logs(path_to_log)
     # create approach arguments
-    settings = creat_settings(log_paths, configurations, resilience_scenario)
+    # settings = creat_settings(log_paths, configurations, resilience_scenario)
+    # Load approach results and employ optimal configurations from there
+    settings = select_designed_setting_per_log('output/results_forecast_accuracy.csv', resilience_scenario)
 
     for setting in settings:
         forecast_accuracy = approach(setting)
         all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy])
-    save_results(all_forecast_accuracy, 'results_baseline_forecast_accuracy')
+
+    save_results(all_forecast_accuracy, 'results_forecast_accuracy_baseline_AR')
+
+    # Combine baseline and approach results
+    combined_df = combine_approach_and_baseline_results('output/results_forecast_accuracy.csv', all_forecast_accuracy)
+
+    # plot
+    plot_measure_over_time(combined_df, measure='MAE')
+    plot_measure_over_time(combined_df, measure='MAPE')
+
 
     return None
+
+
+def combine_approach_and_baseline_results(path_to_results, baseline_forecast_accuracy):
+    df_a = pd.read_csv(path_to_results)
+    df_a['approach'] = 'VAR'
+    df_b = baseline_forecast_accuracy.copy(deep=True)
+    df_b['approach'] = 'AR'
+
+    columns_scope = ['MAE', 'MSE', 'MAPE', 'BIAS', 'Forecast Period', 'log_name', 'approach']
+
+    merged_df = pd.concat([df_a[columns_scope], df_b[columns_scope]])
+
+    return merged_df
+
+
+def plot_measure_over_time(df, measure='MAE'):
+    # Get unique log names and approaches
+    log_names = df['log_name'].unique()
+    approaches = df['approach'].unique()
+
+    # Set up the plot with subplots
+    num_rows = len(log_names)
+    num_cols = len(approaches)
+    fig, axes = plt.subplots(num_rows, num_cols, figsize=(15, 10), sharey=True)
+
+    # Iterate over each log_name and approach to create subplots
+    for i, log_name in enumerate(log_names):
+        for j, approach in enumerate(approaches):
+            # Filter the dataframe for the specific log_name and approach
+            log_approach_df = df[(df['log_name'] == log_name) & (df['approach'] == approach)]
+
+            # Plot the measure over 'Forecast Period' in the corresponding subplot
+            axes[i, j].plot(log_approach_df['Forecast Period'], log_approach_df[measure], label=approach)
+            axes[i, j].set_title(f'{log_name} - {approach}')
+            axes[i, j].set_xlabel('Forecast Period')
+            axes[i, j].set_ylabel(measure)
+            axes[i, j].legend()
+
+    # Adjust layout and show the plot
+    plt.tight_layout()
+    plt.show()
 
 
 
