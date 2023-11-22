@@ -6,7 +6,7 @@ import packages.configurations as config
 from scipy import stats
 from pathlib import Path
 
-def plot_process_features_and_disruption_thresholds(data, log_name, window, percentile, significance):
+def plot_process_features_and_disruption_thresholds(data, log_name, window, percentile=None, significance=None):
 
     features = data.columns.values.tolist()
     #features = [item for item in features if item.startswith('lead_time')]
@@ -21,8 +21,9 @@ def plot_process_features_and_disruption_thresholds(data, log_name, window, perc
         # Plot
         axes[row, col].plot(z_scores)
         axes[row, col].axhline(y=0, color='g', linestyle='-', label='Expected value')
-        axes[row, col].axhline(y=significance, color='r', linestyle='--', label='Threshold')
-        axes[row, col].axhline(y=-significance, color='r', linestyle='--', label='Threshold')
+        if significance:
+            axes[row, col].axhline(y=significance, color='r', linestyle='--', label='Threshold')
+            axes[row, col].axhline(y=-significance, color='r', linestyle='--', label='Threshold')
         axes[row, col].set_title(f'Z-score for {feature} values')
 
     file_name = f'{log_name}_z_score_{significance}_window_{window}_wucd_{percentile}'
