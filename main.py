@@ -66,8 +66,10 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
 
     for percentile in percentiles:
         data = util.remove_workup_and_cool_down_phases(data_clean, q_level=percentile)
+
         #visual.plot_process_features_and_disruption_thresholds(data, log_object.log_name, log_object.step_freq, percentile, significance=0)
         #continue
+
         # Simple one-time split:
         data_clean_train, data_clean_test = util.split_data(log_object, data)
         #tscv = TimeSeriesSplit(n_splits=5)
@@ -75,8 +77,9 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
         #    data_clean_train = data.iloc[train_index]
         #    data_clean_test = data.iloc[test_index]
         disruptions = util.detect_actual_disruption(data, resilience_scenario)
-        scope_features = util.generate_feature_combinations(resilience_scenario, only_base=True)
+        scope_features = util.generate_feature_combinations(resilience_scenario, only_base=False)
         for feature_combi in scope_features:
+            feature_combi = [feature for feature in feature_combi if feature in data_clean_train.columns]
             data_clean_train_temp = data_clean_train[feature_combi]
             for trend in trends:
                 try:
@@ -88,7 +91,6 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
                 except:
                     print(f"Cannot fit a VAR model for '{log_object.log_name}:"
                           f" {log_object.step_freq}, {trend}, {percentile}, {feature_combi}")
-                    #continue
 
     return all_diagnostics, all_models, model_id
 
@@ -103,12 +105,17 @@ def approach(settings):
     for setting in settings:
         # Extract settings
         log_path, window, percentiles, trends, resilience_scenario = setting
+        #if log_path.name == 'BPI_Challenge_2012.xes' and window == 'D':
+        #    print(f"WIP on file: {log_path}, window: {window}")
+
         # Calculated time series for all features in the resilience scenario
         data_object = calculate_time_series(log_path, window, resilience_scenario)
         # Clean-up data
         data_clean = util.data_clean_up(data_object.metrics_df)
         # Apply time series smoothing
         data_clean_smoothed = util.data_smoothing(data_clean)
+        #visual.plot_process_features_and_disruption_thresholds(data_clean_smoothed, data_object.log_name, data_object.step_freq)
+
         # Fit VAR models
         diagnostics, models, model_id = fit_VAR_models(data_object, data_clean_smoothed, resilience_scenario, percentiles, trends, model_id)
         all_models.extend(models)
@@ -127,6 +134,10 @@ def approach(settings):
         # TODO: pass the optimal model indicator to the irf_results df
         # Default Impulse-Response Analysis
         irf_results = resilience_analysis_standard(resilience_scenario, all_diagnostics, all_models)
+    else:
+        visual.plot_process_features_and_disruption_thresholds(data_object.data_df, data_object.log_name, data_object.step_freq)
+        print(f'failed analysis "Adequate model not found for {data_object.log_name}')
+
 
     # # Conduct IRF for resilience analysis
     # if opt_model_found:
@@ -189,7 +200,6 @@ def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None):
 
     all_diagnostics, all_forecast_accuracy, all_irf_results = pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
     for settings in all_settings:
-        #if settings[0][0].name == 'bpic_15_municipality_3.xes':
         diagnostics, forecast_accuracy, irf_results = approach(settings)
         all_diagnostics = pd.concat([all_diagnostics, diagnostics])
         all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy])
