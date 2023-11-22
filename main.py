@@ -66,6 +66,8 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
 
     for percentile in percentiles:
         data = util.remove_workup_and_cool_down_phases(data_clean, q_level=percentile)
+        #visual.plot_process_features_and_disruption_thresholds(data, log_object.log_name, log_object.step_freq, percentile, significance=0)
+        #continue
         # Simple one-time split:
         data_clean_train, data_clean_test = util.split_data(log_object, data)
         #tscv = TimeSeriesSplit(n_splits=5)
@@ -187,6 +189,7 @@ def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None):
 
     all_diagnostics, all_forecast_accuracy, all_irf_results = pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
     for settings in all_settings:
+        #if settings[0][0].name == 'bpic_15_municipality_3.xes':
         diagnostics, forecast_accuracy, irf_results = approach(settings)
         all_diagnostics = pd.concat([all_diagnostics, diagnostics])
         all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy])
