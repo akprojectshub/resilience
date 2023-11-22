@@ -33,7 +33,7 @@ TRENDS = ["n", "c", "ct"]
 FILE_NAME = 'na'
 INTERIM_USE = True
 INTERIM_SAVE = True
-PLOTTING = True
+PLOTTING = False
 
 ###################################################################
 # TIMEFRAMING
