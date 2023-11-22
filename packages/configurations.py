@@ -22,40 +22,10 @@ FEATURES_A = {}
 ###################################################################
 # HYPERPARAMETERS
 ###################################################################
-#WINDOWS = ['D', '4D', 'W', 'SM', 'M']
-#PERCENTILES = [0.01, 0.05, 0.1, 0.15, 0.2]
-#TRENDS = ["n", "c", "ct"]
+WINDOWS = ['D', '4D', 'W', 'SM', 'M']
+PERCENTILES = [0.01, 0.05, 0.1, 0.15, 0.2]
+TRENDS = ["n", "c", "ct"]
 
-
-###################################################################
-# HYPERPARAMETERS for the baseline AR model
-###################################################################
-# # M1
-# WINDOWS = ['4D']
-# PERCENTILES = [0.01]
-# TRENDS = ["c"]
-# # M2
-# WINDOWS = ['W']
-# PERCENTILES = [0.01]
-# TRENDS = ["ct"]
-# # M3
-# WINDOWS = ['W']
-# PERCENTILES = [0.01]
-# TRENDS = ["c"]
-#
-# # M4
-# WINDOWS = ['4D']
-# PERCENTILES = [0.2]
-# TRENDS = ["c"]
-# # M5
-# WINDOWS = ['4D']
-# PERCENTILES = [0.1]
-# TRENDS = ["ct"]
-
-
-#WINDOWS = ['SM']
-#PERCENTILES = [0.2]
-#TRENDS = ["c"]
 
 ###################################################################
 # GLOBAL VARIABLES
@@ -63,7 +33,7 @@ FEATURES_A = {}
 FILE_NAME = 'na'
 INTERIM_USE = True
 INTERIM_SAVE = True
-PLOTTING = False
+PLOTTING = True
 
 ###################################################################
 # TIMEFRAMING
