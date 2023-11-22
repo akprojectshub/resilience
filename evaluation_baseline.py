@@ -287,6 +287,28 @@ def set_approach_configuration(windows=config.WINDOWS,
     return configurations
 
 
+def select_designed_setting_per_log(path_to_results, resilience_scenario):
+    df = pd.read_csv(path_to_results)
+    # Replace the column names as needed
+    columns_to_select = ['window', 'wucd', 'trend']
+
+    # Group by 'log_name' and select unique combinations for specified columns
+    unique_combinations = df.groupby('log_name')[columns_to_select].agg(lambda x: x.unique().tolist()).reset_index()
+
+    # Create a list of lists to store the results
+    settings_adj = []
+
+    # Iterate over rows and create a list for each row
+    for index, row in unique_combinations.iterrows():
+        log_name = Path(config.DEFAULT_INPUT_DIR, row.tolist()[0])
+        window = row.tolist()[1][0]
+        percentile = row.tolist()[2]
+        trend = row.tolist()[3]
+        settings_adj.append([[log_name, window, percentile, trend, resilience_scenario]])
+
+    return settings_adj
+
+
 def main(path_to_log, f_perf=None, f_disr=None, f_add=None):
     all_forecast_accuracy = pd.DataFrame()
     # Set approach configurations
