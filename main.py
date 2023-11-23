@@ -105,7 +105,7 @@ def approach(settings):
     for setting in settings:
         # Extract settings
         log_path, window, percentiles, trends, resilience_scenario = setting
-        #if log_path.name == 'BPI_Challenge_2012.xes' and window == 'D':
+        #if log_path.name == 'bpic_15_municipality_1.xes' and window == 'W':
         #    print(f"WIP on file: {log_path}, window: {window}")
 
         # Calculated time series for all features in the resilience scenario
@@ -135,9 +135,9 @@ def approach(settings):
         # Default Impulse-Response Analysis
         irf_results = resilience_analysis_standard(resilience_scenario, all_diagnostics, all_models)
     else:
-        visual.plot_process_features_and_disruption_thresholds(data_object.data_df, data_object.log_name, data_object.step_freq)
-        print(f'failed analysis "Adequate model not found for {data_object.log_name}')
-
+        #visual.plot_process_features_and_disruption_thresholds(data_object.data_df, data_object.log_name, data_object.step_freq)
+        #print(f'failed analysis "Adequate model not found for {data_object.log_name}')
+        print("Skipped")
 
     # # Conduct IRF for resilience analysis
     # if opt_model_found:
