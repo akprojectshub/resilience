@@ -1,25 +1,85 @@
-from sklearn.metrics import mean_squared_error, mean_absolute_error
 from packages import utilities as util
 import pandas as pd
-from sklearn.metrics import mean_squared_error, mean_absolute_error
 import numpy as np
-
+from sklearn.metrics import mean_squared_error, mean_absolute_error
 from packages.axillary_classes import Diagnostics, ForecastAccuracy
 from sklearn.metrics import mean_absolute_percentage_error
 
+def calc_forecast_bias(true_values, forecast_values):
+    return true_values - forecast_values
 
 
-def calc_forecast_accuracy_measures(true_values, forecast_values):
+def calc_forecast_bias_sum(true_values, forecast_values):
+    return sum(true_values - forecast_values)
 
-    mse = mean_squared_error(true_values, forecast_values)
-    mae = mean_absolute_error(true_values, forecast_values)
-    mape = round(mean_absolute_percentage_error(true_values, forecast_values) * 100, 4)
-    bias = (forecast_values - true_values).mean()
+
+def calc_forecast_bias_avg(true_values, forecast_values):
+    return np.mean(true_values - forecast_values)
+
+
+def calc_forecast_bias_normalized(true_values, forecast_values):
+    nominator = sum(true_values - forecast_values)
+    denominator = sum(true_values + forecast_values)
+    nfb = nominator / denominator
+    return nfb
+
+
+def calc_normalized_deviation(true_values, forecast_values):
+
+    errors = sum(abs(true_values - forecast_values))
+    actuals = sum(abs(true_values))
+    normalized_deviation = errors / actuals
+
+    return normalized_deviation
+
+
+def calc_mean_average_percentage_error(true_values, forecast_values):
+    mape = mean_absolute_percentage_error(true_values, forecast_values)
+    return mape
+
+
+
+def calc_weighted_average_percentage_error(true_values, forecast_values):
+    nominator = sum(abs(true_values - forecast_values))
+    denominator = sum(abs(true_values))
+    wape = nominator / denominator
+    return wape
+
+
+
+def calc_mean_absolute_scaled_error(true_values, forecast_values, true_train_values):
+
+    # Using Mean Average Error for the benchmark
+    errors = sum(true_values - forecast_values)
+    mae_based_normalization = sum(abs(true_train_values[1:] - true_train_values[:-1])) / (len(true_train_values)-1)
+
+    scaled_error = errors / mae_based_normalization
+
+    return scaled_error
+
+
+
+def calc_forecast_accuracy_measures(actual_values, forecast_values, true_train_values):
+
+    mae = mean_absolute_error(actual_values, forecast_values)
+    mse = mean_squared_error(actual_values, forecast_values)
+    bias = calc_forecast_bias_sum(actual_values, forecast_values)
+    bias_avg = calc_forecast_bias_avg(actual_values, forecast_values)
+    bias_norm = calc_forecast_bias_normalized(actual_values, forecast_values)
+    mape = calc_mean_average_percentage_error(actual_values, forecast_values)
+    wape = calc_weighted_average_percentage_error(actual_values, forecast_values)
+    mase = calc_mean_absolute_scaled_error(actual_values, forecast_values, true_train_values)
+    nd = calc_normalized_deviation(actual_values, forecast_values)
 
     result = {ForecastAccuracy.mae.value: mae,
               ForecastAccuracy.mse.value: mse,
+              ForecastAccuracy.bias.value: bias,
+              ForecastAccuracy.bias_avg.value: bias_avg,
+              ForecastAccuracy.bias_norm.value: bias_norm,
               ForecastAccuracy.mape.value: mape,
-              ForecastAccuracy.bias.value: bias}
+              ForecastAccuracy.wape.value: wape,
+              ForecastAccuracy.mase.value: mase,
+              ForecastAccuracy.nd.value: nd}
 
     return pd.DataFrame([result])
 
@@ -33,13 +93,16 @@ def calc_forecast_accuracy(var_model, train_set, test_set, max_forecast_period, 
     test_set_scope = test_set[var_model.names]
     train_set_scope = train_set[var_model.names]
 
+    trained_kpi_values = train_set_scope[[data_object.kpi]].copy(deep=True).values.flatten()
+
+
     for period in range(1, min(max_forecast_period + 1, len(test_set_scope))):
         forecast_input = train_set_scope.values[-lag_order:]
         forecast = var_model.forecast(y=forecast_input, steps=period)
         forecast_df = pd.DataFrame(forecast, index=test_set_scope.index[:period], columns=test_set_scope.columns)
-        forecast_df_kpi = forecast_df[[data_object.kpi]].copy(deep=True).values
+        forecast_df_kpi = forecast_df[[data_object.kpi]].copy(deep=True).values.flatten()
         actual = test_set_scope[data_object.kpi].values[:period]
-        accuracy_row = calc_forecast_accuracy_measures(actual, forecast_df_kpi)
+        accuracy_row = calc_forecast_accuracy_measures(actual, forecast_df_kpi, trained_kpi_values)
         accuracy_row['Forecast Period'] = period
         results.append(accuracy_row)
 
