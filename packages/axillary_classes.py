@@ -24,10 +24,17 @@ class Disruption(Enum):
 class ForecastAccuracy(Enum):
     mae = 'MAE'
     mse = 'MSE'
-    mape = 'MAPE'
     bias = 'BIAS'
+    bias_sum = 'BIAS_sum'
+    bias_avg = 'BIAS_avg'
+    bias_norm = 'BIAS_norm'
+    mape = 'MAPE'
+    wape = 'WAPE'
+    mase = 'MASE'
+    nd = 'ND'
     train_set_size = 'train_set_size'
     train_set_size_rel = 'train_set_size_rel'
+
 
 class Diagnostics(Enum):
     log_name = 'log_name'
