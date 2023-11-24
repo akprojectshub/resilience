@@ -5,6 +5,10 @@ class ConfigurationNames(Enum):
     window = 'windows'
     percentile = 'percentiles'
     trend = 'trends'
+    data_split = 'data_split'
+    exp_smoothing = 'exp_smoothing'
+    only_base_feature = 'only_base_feature'
+
 
 
 class ResilienceScenarioSets(Enum):
@@ -86,5 +90,4 @@ class IRAfields(Enum):
 class SuffixEvaluation(Enum):
     actual = '_actual'
     detected = '_detected'
-
 
