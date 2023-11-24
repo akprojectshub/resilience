@@ -78,6 +78,8 @@ class EventLogClass:
         # Check if resource related metric can be calculated
         if config.DEFAULT_RESOURCE_ATTR in event_attr and event_attr[config.DEFAULT_RESOURCE_ATTR] >= 2:
             resource_attr = config.DEFAULT_RESOURCE_ATTR
+        elif config.DEFAULT_RESOURCE_ATTR2 in event_attr and event_attr[config.DEFAULT_RESOURCE_ATTR2] >= 2:
+            resource_attr = config.DEFAULT_RESOURCE_ATTR2
         else:
             resource_attr = None
 
