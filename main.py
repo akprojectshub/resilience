@@ -3,6 +3,7 @@
 import sys
 import pandas as pd
 from statsmodels.tsa.api import VAR
+from itertools import product
 from packages import utilities as util
 from packages import configurations as config
 from packages.diagnostics import model_diagnostics
@@ -77,7 +78,7 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
         #    data_clean_train = data.iloc[train_index]
         #    data_clean_test = data.iloc[test_index]
         disruptions = util.detect_actual_disruption(data, resilience_scenario)
-        scope_features = util.generate_feature_combinations(resilience_scenario, only_base=False)
+        scope_features = util.generate_feature_combinations(resilience_scenario)
         for feature_combi_init in scope_features:
             feature_combi = [feature for feature in feature_combi_init if feature in data_clean_train.columns]
             if log_object.kpi not in feature_combi or len(feature_combi) < 2:
@@ -189,7 +190,22 @@ def set_approach_configuration(windows=config.WINDOWS,
     return configurations
 
 
-def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None):
+def add_approach_config_parameters(df, eval_config):
+    data_split, exp_smoothing, only_base_feature = eval_config
+    df[ConfigurationNames.data_split.value] = data_split
+    df[ConfigurationNames.exp_smoothing.value] = exp_smoothing
+    df[ConfigurationNames.only_base_feature.value] = only_base_feature
+    return df
+
+
+def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None, eval_config=None):
+
+    # define specific parameter
+    if eval_config is not None:
+        data_split, exp_smoothing, only_base_feature = eval_config
+        config.DATA_SPLIT = data_split
+        config.EXP_SMOOTHING = exp_smoothing
+        config.ONLY_BASE_FEATURES = only_base_feature
 
     # Set approach configurations
     configurations = set_approach_configuration()
@@ -206,6 +222,10 @@ def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None):
         all_diagnostics = pd.concat([all_diagnostics, diagnostics])
         all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy])
         all_irf_results = pd.concat([all_irf_results, irf_results])
+
+        all_diagnostics = add_approach_config_parameters(all_diagnostics, eval_config)
+        all_forecast_accuracy = add_approach_config_parameters(all_forecast_accuracy, eval_config)
+        all_irf_results = add_approach_config_parameters(all_irf_results, eval_config)
 
         save_results(all_diagnostics, 'results_diagnostics')
         save_results(all_forecast_accuracy, 'results_forecast_accuracy')
@@ -254,8 +274,15 @@ if __name__ == "__main__":
     # Parse arguments
     path_to_log, f_kpi, f_disr, f_add = util.parse_arguments()
     # Call the main function with the collected arguments
-    main(path_to_log, f_kpi, f_disr, f_add)
-    #analysis_of_disruptions(path_to_log, f_kpi, f_disr, f_add)
+    data_splits = [0.7, 0.8]
+    exp_smoothings = [0.6, 0.8, 0.9, 1.0]
+    only_base_features = [True, False]
+    eval_configs = list(product(data_splits, exp_smoothings, only_base_features))
+
+    for eval_config in eval_configs:
+        print(eval_config)
+        main(path_to_log, f_kpi, f_disr, f_add, eval_config)
+
     timing.report()
     # Close the program
     sys.exit()
