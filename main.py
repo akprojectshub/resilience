@@ -137,7 +137,7 @@ def approach(settings):
     else:
         #visual.plot_process_features_and_disruption_thresholds(data_object.data_df, data_object.log_name, data_object.step_freq)
         #print(f'failed analysis "Adequate model not found for {data_object.log_name}')
-        print("Skipped")
+        print(f"No adequate model found for {settings[0][0]}")
 
     # # Conduct IRF for resilience analysis
     # if opt_model_found:
