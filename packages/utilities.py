@@ -222,7 +222,7 @@ def try_to_load_log_object(log_path, window: str, resilience_scenario: dict):
         if file_path.exists():
             with file_path.open('rb') as file:
                 log_object = pickle.load(file)
-            print("Interim data for the log object is used")
+            print(f"Interim data for the log object is used: {log_path}")
 
     return log_object
 

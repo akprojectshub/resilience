@@ -42,13 +42,13 @@ def model_diagnostics(log_object, model_fitted, trend, percentile, model_id):
         n = model_fitted.nobs
         k = model_fitted.df_model
         output[Diagnostics.R2.value] = round(r2_score(kpi_v, kpi_fit)*100, 2)
-        output[Diagnostics.R2_adj.value] = round(1 - ((1 - r2_score(kpi_v, kpi_fit)) * (n - 1) / (n - k - 1)), 4) * 100
+        #output[Diagnostics.R2_adj.value] = round(1 - ((1 - r2_score(kpi_v, kpi_fit)) * (n - 1) / (n - k - 1)), 4) * 100
         output[Diagnostics.is_stable.value] = model_fitted.is_stable()
         test_whiteness = model_fitted.test_whiteness(model_fitted.k_ar + 1)
         output[Diagnostics.is_white_noise.value] = test_whiteness.conclusion_str.split(': ')[-1]
     else:
         output[Diagnostics.R2.value] = 0
-        output[Diagnostics.R2_adj.value] = 0
+        #output[Diagnostics.R2_adj.value] = 0
         output[Diagnostics.is_stable.value] = 'na'
         output[Diagnostics.is_white_noise.value] = 'na'
 
