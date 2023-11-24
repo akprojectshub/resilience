@@ -23,7 +23,9 @@ class Disruption(Enum):
 
 class ForecastAccuracy(Enum):
     mae = 'MAE'
+    mpe = 'MPE'
     mse = 'MSE'
+    rmse = 'RMSE'
     bias = 'BIAS'
     bias_sum = 'BIAS_sum'
     bias_avg = 'BIAS_avg'
