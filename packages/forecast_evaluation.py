@@ -24,6 +24,12 @@ def calc_forecast_bias_normalized(true_values, forecast_values):
     return nfb
 
 
+def calc_root_mean_squared_error(true_values, forecast_values):
+    mse = mean_squared_error(true_values, forecast_values)
+    rmse = np.sqrt(mse)
+    return rmse
+
+
 def calc_normalized_deviation(true_values, forecast_values):
 
     errors = sum(abs(true_values - forecast_values))
@@ -31,6 +37,13 @@ def calc_normalized_deviation(true_values, forecast_values):
     normalized_deviation = errors / actuals
 
     return normalized_deviation
+
+
+def calc_mean_percentage_error(actual_values, forecast_values):
+    mps = np.mean((actual_values - forecast_values) / actual_values)
+    return mps
+
+
 
 
 def calc_mean_average_percentage_error(true_values, forecast_values):
@@ -62,7 +75,9 @@ def calc_mean_absolute_scaled_error(true_values, forecast_values, true_train_val
 def calc_forecast_accuracy_measures(actual_values, forecast_values, true_train_values):
 
     mae = mean_absolute_error(actual_values, forecast_values)
+    mpe = calc_mean_percentage_error(actual_values, forecast_values)
     mse = mean_squared_error(actual_values, forecast_values)
+    rmse = calc_root_mean_squared_error(actual_values, forecast_values)
     bias = calc_forecast_bias_sum(actual_values, forecast_values)
     bias_avg = calc_forecast_bias_avg(actual_values, forecast_values)
     bias_norm = calc_forecast_bias_normalized(actual_values, forecast_values)
@@ -72,7 +87,9 @@ def calc_forecast_accuracy_measures(actual_values, forecast_values, true_train_v
     nd = calc_normalized_deviation(actual_values, forecast_values)
 
     result = {ForecastAccuracy.mae.value: mae,
+              ForecastAccuracy.mpe.value: mpe,
               ForecastAccuracy.mse.value: mse,
+              ForecastAccuracy.rmse.value: rmse,
               ForecastAccuracy.bias.value: bias,
               ForecastAccuracy.bias_avg.value: bias_avg,
               ForecastAccuracy.bias_norm.value: bias_norm,
