@@ -50,7 +50,7 @@ def calc_weighted_average_percentage_error(true_values, forecast_values):
 def calc_mean_absolute_scaled_error(true_values, forecast_values, true_train_values):
 
     # Using Mean Average Error for the benchmark
-    errors = sum(true_values - forecast_values)
+    errors = np.mean(abs(true_values - forecast_values))
     mae_based_normalization = sum(abs(true_train_values[1:] - true_train_values[:-1])) / (len(true_train_values)-1)
 
     scaled_error = errors / mae_based_normalization
