@@ -108,7 +108,7 @@ def get_sign(num):
         return 0
 
 
-def split_data(log_object, data, split_par: int = 0.7):
+def split_data(log_object, data, split_par: float = config.DATA_SPLIT):
     trace_start_moments = [trace[0][config.DEFAULT_TIMESTAMP_ATTR] for trace in log_object.log]
     total_traces = len(trace_start_moments)
     split_trace_moment = trace_start_moments[int(split_par * total_traces)]
@@ -136,7 +136,7 @@ def calc_feature_combination_pairs(data_clean_train, resilience_scenario, option
 
     return feature_combinations
 
-def generate_feature_combinations(resilience_scenario, only_base=False):
+def generate_feature_combinations(resilience_scenario, only_base=config.ONLY_BASE_FEATURES):
     kpi_values = list(resilience_scenario[ResilienceScenarioSets.kpi.value])
     f_disr_values = list(resilience_scenario[ResilienceScenarioSets.f_disruptions.value])
     f_add_values = list(resilience_scenario[ResilienceScenarioSets.f_additionals.value])
@@ -316,8 +316,7 @@ def remove_workup_and_cool_down_phases(data, q_level):
 
     return result
 
-def data_smoothing(data_clean):
-    alpha = 0.6
+def data_smoothing(data_clean, alpha: float = config.EXP_SMOOTHING):
     data_clean_smoothed = data_clean.ewm(alpha=alpha, adjust=False).mean()
     #visual.plot_process_subfeatures(data_clean, file_name=f'Before smoothing')
     #visual.plot_process_subfeatures(data_clean_smoothed, file_name=f'After smoothing (alpha={alpha})')

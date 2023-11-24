@@ -36,6 +36,12 @@ INTERIM_SAVE = True
 PLOTTING = False
 
 ###################################################################
+# EVALUATION PARAMETERS
+###################################################################
+DATA_SPLIT = 0.7
+EXP_SMOOTHING = 0.6
+ONLY_BASE_FEATURES = False
+###################################################################
 # TIMEFRAMING
 ###################################################################
 # The configuration allows to consider only certain log period
