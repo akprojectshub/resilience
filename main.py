@@ -207,9 +207,9 @@ def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None):
         all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy])
         all_irf_results = pd.concat([all_irf_results, irf_results])
 
-    save_results(all_diagnostics, 'results_diagnostics')
-    save_results(all_forecast_accuracy, 'results_forecast_accuracy')
-    save_results(all_irf_results, 'results_ir_analysis')
+        save_results(all_diagnostics, 'results_diagnostics')
+        save_results(all_forecast_accuracy, 'results_forecast_accuracy')
+        save_results(all_irf_results, 'results_ir_analysis')
 
     return None
 
