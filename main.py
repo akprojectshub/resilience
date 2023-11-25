@@ -106,6 +106,8 @@ def approach(settings):
     model_id = 0
 
     for setting in settings:
+        print(setting)
+
         # Extract settings
         log_path, window, percentiles, trends, resilience_scenario = setting
         #if log_path.name == 'bpic_15_municipality_1.xes' and window == 'W':
@@ -198,38 +200,43 @@ def add_approach_config_parameters(df, eval_config):
     return df
 
 
-def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None, eval_config=None):
+def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None, eval_configs=None):
 
-    # define specific parameter
-    if eval_config is not None:
+    all_diagnostics, all_forecast_accuracy, all_irf_results = pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
+
+    for eval_config in eval_configs:
+        print(eval_config)
+
+        # define specific parameter
         data_split, exp_smoothing, only_base_feature = eval_config
         config.DATA_SPLIT = data_split
         config.EXP_SMOOTHING = exp_smoothing
         config.ONLY_BASE_FEATURES = only_base_feature
 
-    # Set approach configurations
-    configurations = set_approach_configuration()
-    # Set approach input: resilience scenario and paths to logs
-    resilience_scenario = define_resilience_scenario(f_perf, f_disr, f_add)
-    # Set approach input: paths to logs
-    log_paths = paths_to_logs(path_to_log)
-    # create approach arguments
-    all_settings = creat_settings(log_paths, configurations, resilience_scenario)
+        # Set approach configurations
+        configurations = set_approach_configuration()
+        # Set approach input: resilience scenario and paths to logs
+        resilience_scenario = define_resilience_scenario(f_perf, f_disr, f_add)
+        # Set approach input: paths to logs
+        log_paths = paths_to_logs(path_to_log)
+        # create approach arguments
+        all_settings = creat_settings(log_paths, configurations, resilience_scenario)
 
-    all_diagnostics, all_forecast_accuracy, all_irf_results = pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
-    for settings in all_settings:
-        diagnostics, forecast_accuracy, irf_results = approach(settings)
-        all_diagnostics = pd.concat([all_diagnostics, diagnostics])
-        all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy])
-        all_irf_results = pd.concat([all_irf_results, irf_results])
+        for settings in all_settings:
 
-        all_diagnostics = add_approach_config_parameters(all_diagnostics, eval_config)
-        all_forecast_accuracy = add_approach_config_parameters(all_forecast_accuracy, eval_config)
-        all_irf_results = add_approach_config_parameters(all_irf_results, eval_config)
+            diagnostics, forecast_accuracy, irf_results = approach(settings)
 
-        save_results(all_diagnostics, 'results_diagnostics')
-        save_results(all_forecast_accuracy, 'results_forecast_accuracy')
-        save_results(all_irf_results, 'results_ir_analysis')
+            diagnostics = add_approach_config_parameters(diagnostics, eval_config)
+            forecast_accuracy = add_approach_config_parameters(forecast_accuracy, eval_config)
+            irf_results = add_approach_config_parameters(irf_results, eval_config)
+
+            all_diagnostics = pd.concat([all_diagnostics, diagnostics])
+            all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy])
+            all_irf_results = pd.concat([all_irf_results, irf_results])
+
+            save_results(all_diagnostics, 'results_diagnostics')
+            save_results(all_forecast_accuracy, 'results_forecast_accuracy')
+            save_results(all_irf_results, 'results_ir_analysis')
 
     return None
 
@@ -279,9 +286,7 @@ if __name__ == "__main__":
     only_base_features = [True, False]
     eval_configs = list(product(data_splits, exp_smoothings, only_base_features))
 
-    for eval_config in eval_configs:
-        print(eval_config)
-        main(path_to_log, f_kpi, f_disr, f_add, eval_config)
+    main(path_to_log, f_kpi, f_disr, f_add, eval_configs)
 
     timing.report()
     # Close the program
