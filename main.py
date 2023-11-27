@@ -56,6 +56,7 @@ def calculate_time_series(log_path, window, resilience_scenario):
     log_object = util.try_to_load_log_object(log_path, window, resilience_scenario)
     if log_object is None:
         log_object = EventLogClass(log_path, window, resilience_scenario)
+        log_object.log = None
         util.save_log_object_to_interim_folder(log_object, log_path, window, resilience_scenario)
 
     return log_object
@@ -111,7 +112,6 @@ def approach(settings, resilience_scenario):
         log_path, window, percentiles, trends, data_split, exp_smoothing, only_base_feature = setting
         # Calculated time series for all features in the resilience scenario
         data_object = calculate_time_series(log_path, window, resilience_scenario)
-        data_object.log = None
         # Clean-up data
         data_clean = util.data_clean_up(data_object.metrics_df)
         # Apply time series smoothing
