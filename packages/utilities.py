@@ -108,13 +108,17 @@ def get_sign(num):
         return 0
 
 
-def split_data(log_object, data, split_par: float = config.DATA_SPLIT):
-    trace_start_moments = [trace[0][config.DEFAULT_TIMESTAMP_ATTR] for trace in log_object.log]
-    total_traces = len(trace_start_moments)
-    split_trace_moment = trace_start_moments[int(split_par * total_traces)]
-    idx = data.index.get_indexer([split_trace_moment], method='nearest')[0]
+def split_data(data, split_par: float = config.DATA_SPLIT):
+    idx = int(len(data) * split_par)
     data_train = data.iloc[:idx]
     data_test = data.iloc[idx:]
+
+    # trace_start_moments = [trace[0][config.DEFAULT_TIMESTAMP_ATTR] for trace in log_object.log]
+    # total_traces = len(trace_start_moments)
+    # split_trace_moment = trace_start_moments[int(split_par * total_traces)]
+    # idx = data.index.get_indexer([split_trace_moment], method='nearest')[0]
+    # data_train = data.iloc[:idx]
+    # data_test = data.iloc[idx:]
     return data_train, data_test
 
 
