@@ -573,7 +573,13 @@ def get_var_model_and_datasets(model_id, all_models):
     return  var_model, train_data, test_data
 
 
-def creat_settings(log_paths, configurations, resilience_scenario):
+def creat_settings(log_paths, configurations, eval_config):
+    # define specific parameter
+    data_split, exp_smoothing, only_base_feature = eval_config
+    #config.DATA_SPLIT = data_split
+    #config.EXP_SMOOTHING = exp_smoothing
+    #config.ONLY_BASE_FEATURES = only_base_feature
+
     all_settings = []
     for path in log_paths:
         settings = []
@@ -581,7 +587,9 @@ def creat_settings(log_paths, configurations, resilience_scenario):
             setting = [path, window,
                        configurations[ConfigurationNames.percentile.value],
                        configurations[ConfigurationNames.trend.value],
-                       resilience_scenario]
+                       data_split,
+                       exp_smoothing,
+                       only_base_feature]
             settings.append(setting)
         all_settings.append(settings)
 
