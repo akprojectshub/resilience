@@ -61,7 +61,7 @@ def calculate_time_series(log_path, window, resilience_scenario):
     return log_object
 
 
-def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, trends, model_id):
+def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, trends, model_id, data_split, only_base_feature):
     all_diagnostics = pd.DataFrame()
     all_models = []
 
@@ -72,13 +72,13 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
         #continue
 
         # Simple one-time split:
-        data_clean_train, data_clean_test = util.split_data(log_object, data)
+        data_clean_train, data_clean_test = util.split_data(data, split_par=data_split)
         #tscv = TimeSeriesSplit(n_splits=5)
         #for train_index, test_index in tscv.split(data):
         #    data_clean_train = data.iloc[train_index]
         #    data_clean_test = data.iloc[test_index]
         disruptions = util.detect_actual_disruption(data, resilience_scenario)
-        scope_features = util.generate_feature_combinations(resilience_scenario)
+        scope_features = util.generate_feature_combinations(resilience_scenario, only_base=only_base_feature)
         for feature_combi_init in scope_features:
             feature_combi = [feature for feature in feature_combi_init if feature in data_clean_train.columns]
             if log_object.kpi not in feature_combi or len(feature_combi) < 2:
@@ -100,29 +100,26 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
 
 
 
-def approach(settings):
+def approach(settings, resilience_scenario):
     all_diagnostics = pd.DataFrame()
     all_models = []
     model_id = 0
 
     for setting in settings:
         print(setting)
-
         # Extract settings
-        log_path, window, percentiles, trends, resilience_scenario = setting
-        #if log_path.name == 'bpic_15_municipality_1.xes' and window == 'W':
-        #    print(f"WIP on file: {log_path}, window: {window}")
-
+        log_path, window, percentiles, trends, data_split, exp_smoothing, only_base_feature = setting
         # Calculated time series for all features in the resilience scenario
         data_object = calculate_time_series(log_path, window, resilience_scenario)
+        data_object.log = None
         # Clean-up data
         data_clean = util.data_clean_up(data_object.metrics_df)
         # Apply time series smoothing
-        data_clean_smoothed = util.data_smoothing(data_clean)
+        data_clean_smoothed = util.data_smoothing(data_clean, alpha=exp_smoothing)
         #visual.plot_process_features_and_disruption_thresholds(data_clean_smoothed, data_object.log_name, data_object.step_freq)
 
         # Fit VAR models
-        diagnostics, models, model_id = fit_VAR_models(data_object, data_clean_smoothed, resilience_scenario, percentiles, trends, model_id)
+        diagnostics, models, model_id = fit_VAR_models(data_object, data_clean_smoothed, resilience_scenario, percentiles, trends, model_id, data_split, only_base_feature)
         all_models.extend(models)
         all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
 
@@ -135,13 +132,12 @@ def approach(settings):
         # Optimal model selection based on the AIC
         all_diagnostics = optimal_model_selection(all_diagnostics)
         # Forecast accuracy
-        forecast_accuracy = forecast.accuracy_analysis(all_diagnostics, all_models, data_object)
+        forecast_accuracy = forecast.accuracy_analysis(all_diagnostics, all_models)
         # TODO: pass the optimal model indicator to the irf_results df
         # Default Impulse-Response Analysis
         irf_results = resilience_analysis_standard(resilience_scenario, all_diagnostics, all_models)
     else:
         #visual.plot_process_features_and_disruption_thresholds(data_object.data_df, data_object.log_name, data_object.step_freq)
-        #print(f'failed analysis "Adequate model not found for {data_object.log_name}')
         print(f"No adequate model found for {settings[0][0]}")
 
     # # Conduct IRF for resilience analysis
@@ -202,43 +198,27 @@ def add_approach_config_parameters(df, eval_config):
 
 def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None, eval_configs=None):
 
+
     all_diagnostics, all_forecast_accuracy, all_irf_results = pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
 
-    for eval_config in eval_configs:
-        print(eval_config)
+    # Set approach configurations
+    configurations = set_approach_configuration()
+    # Set approach input: resilience scenario and paths to logs
+    resilience_scenario = define_resilience_scenario(f_perf, f_disr, f_add)
+    # Set approach input: paths to logs
+    log_paths = paths_to_logs(path_to_log)
+    # create approach arguments
+    all_settings = creat_settings(log_paths, configurations, eval_configs)
 
-        # define specific parameter
-        data_split, exp_smoothing, only_base_feature = eval_config
-        config.DATA_SPLIT = data_split
-        config.EXP_SMOOTHING = exp_smoothing
-        config.ONLY_BASE_FEATURES = only_base_feature
+    for settings in all_settings:
 
-        # Set approach configurations
-        configurations = set_approach_configuration()
-        # Set approach input: resilience scenario and paths to logs
-        resilience_scenario = define_resilience_scenario(f_perf, f_disr, f_add)
-        # Set approach input: paths to logs
-        log_paths = paths_to_logs(path_to_log)
-        # create approach arguments
-        all_settings = creat_settings(log_paths, configurations, resilience_scenario)
+        diagnostics, forecast_accuracy, irf_results = approach(settings, resilience_scenario)
 
-        for settings in all_settings:
+        all_diagnostics = pd.concat([all_diagnostics, diagnostics])
+        all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy])
+        all_irf_results = pd.concat([all_irf_results, irf_results])
 
-            diagnostics, forecast_accuracy, irf_results = approach(settings)
-
-            diagnostics = add_approach_config_parameters(diagnostics, eval_config)
-            forecast_accuracy = add_approach_config_parameters(forecast_accuracy, eval_config)
-            irf_results = add_approach_config_parameters(irf_results, eval_config)
-
-            all_diagnostics = pd.concat([all_diagnostics, diagnostics])
-            all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy])
-            all_irf_results = pd.concat([all_irf_results, irf_results])
-
-            save_results(all_diagnostics, 'results_diagnostics')
-            save_results(all_forecast_accuracy, 'results_forecast_accuracy')
-            save_results(all_irf_results, 'results_ir_analysis')
-
-    return None
+    return all_diagnostics, all_forecast_accuracy, all_irf_results
 
 
 def multi_processing():
@@ -286,8 +266,21 @@ if __name__ == "__main__":
     only_base_features = [True, False]
     eval_configs = list(product(data_splits, exp_smoothings, only_base_features))
 
-    main(path_to_log, f_kpi, f_disr, f_add, eval_configs)
+    all_diagnostics, all_forecast_accuracy, all_irf_results = pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
+    for eval_config in eval_configs:
+        print(eval_config)
+        diagnostics, forecast_accuracy, irf_results = main(path_to_log, f_kpi, f_disr, f_add, eval_config)
 
+        diagnostics = add_approach_config_parameters(diagnostics, eval_config)
+        forecast_accuracy = add_approach_config_parameters(forecast_accuracy, eval_config)
+        irf_results = add_approach_config_parameters(irf_results, eval_config)
+
+        all_diagnostics = pd.concat([all_diagnostics, diagnostics])
+        all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy])
+        all_irf_results = pd.concat([all_irf_results, irf_results])
+        save_results(all_diagnostics, 'results_diagnostics')
+        save_results(all_forecast_accuracy, 'results_forecast_accuracy')
+        save_results(all_irf_results, 'results_ir_analysis')
     timing.report()
     # Close the program
     sys.exit()
