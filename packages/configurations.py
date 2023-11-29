@@ -82,8 +82,8 @@ f_additional = {}
 ###################################################################
 # EVENT LOG DEFAULT ATTRIBUTE NAMES
 ###################################################################
-DEFAULT_RESOURCE_ATTR = 'org:resource'
-DEFAULT_RESOURCE_ATTR2 = 'org:group'
+DEFAULT_RESOURCE_ATTRS = ['org:resource', 'org:group', 'org:role']
+
 DEFAULT_EVENT_ATTR = 'concept:name'
 DEFAULT_CASE_ATTR = 'concept:name'
 DEFAULT_TIMESTAMP_ATTR = 'time:timestamp'

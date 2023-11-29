@@ -76,10 +76,12 @@ class EventLogClass:
         timeframe_timestamps = [x.timestamp() for x in self.timeframe]
 
         # Check if resource related metric can be calculated
-        if config.DEFAULT_RESOURCE_ATTR in event_attr and event_attr[config.DEFAULT_RESOURCE_ATTR] >= 2:
-            resource_attr = config.DEFAULT_RESOURCE_ATTR
-        elif config.DEFAULT_RESOURCE_ATTR2 in event_attr and event_attr[config.DEFAULT_RESOURCE_ATTR2] >= 2:
-            resource_attr = config.DEFAULT_RESOURCE_ATTR2
+        org_attrs = config.DEFAULT_RESOURCE_ATTRS
+        valid_keys_to_check = [key for key in org_attrs if key in event_attr]
+        if valid_keys_to_check:
+            max_key = max(valid_keys_to_check, key=lambda key: event_attr[key])
+            resource_attr = max_key
+            print(f"Resource attribute in use: {resource_attr} in {self.log_name}")
         else:
             resource_attr = None
 
@@ -99,11 +101,12 @@ class EventLogClass:
             # event-level attributes
             if resource_attr is not None:
                 for event in trace:
-                    # get the relevant window index
-                    windows = [i for i, x in enumerate(timeframe_timestamps) if
-                               x >= event[config.DEFAULT_TIMESTAMP_ATTR].timestamp()]
-                    # get active resources
-                    active_resource[windows[0] - 1].append(event[resource_attr])
+                    if event.get(resource_attr) is not None:
+                        # get the relevant window index
+                        windows = [i for i, x in enumerate(timeframe_timestamps) if
+                                   x >= event[config.DEFAULT_TIMESTAMP_ATTR].timestamp()]
+                        # get active resources
+                        active_resource[windows[0]-1].append(event[resource_attr])
 
         # Active cases is always calculated since it is used for worm-up and cool-down phase detection
         if True:
