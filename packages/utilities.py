@@ -576,12 +576,15 @@ def get_var_model_and_datasets(model_id, all_models):
     return  var_model, train_data, test_data
 
 
-def creat_settings(log_paths, configurations, eval_config):
+def creat_settings(log_paths, configurations, eval_config=None):
     # define specific parameter
-    data_split, exp_smoothing, only_base_feature = eval_config
-    #config.DATA_SPLIT = data_split
-    #config.EXP_SMOOTHING = exp_smoothing
-    #config.ONLY_BASE_FEATURES = only_base_feature
+    if eval_config is None:
+        data_split = config.DATA_SPLIT
+        exp_smoothing = config.EXP_SMOOTHING
+        only_base_feature = config.ONLY_BASE_FEATURES
+    else:
+        data_split, exp_smoothing, only_base_feature = eval_config
+
 
     all_settings = []
     for path in log_paths:
