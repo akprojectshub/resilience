@@ -107,7 +107,6 @@ def approach(settings, resilience_scenario):
     model_id = 0
 
     for setting in settings:
-        print(setting)
         # Extract settings
         log_path, window, percentiles, trends, data_split, exp_smoothing, only_base_feature = setting
         # Calculated time series for all features in the resilience scenario
@@ -284,33 +283,32 @@ if __name__ == "__main__":
     # Timing: start
     timing = util.ExecutionTiming()
 
-    calc_interim_data()
+    #calc_interim_data()
 
 
-    # # Parse arguments
-    # path_to_log, f_kpi, f_disr, f_add = util.parse_arguments()
-    # # Call the main function with the collected arguments
-    # data_splits = [0.7, 0.8]
-    # exp_smoothings = [0.6, 0.8, 0.9, 1.0]
-    # only_base_features = [True, False]
-    # eval_configs = list(product(data_splits, exp_smoothings, only_base_features))
-    #
-    # all_diagnostics, all_forecast_accuracy, all_irf_results = pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
-    # for eval_config in eval_configs:
-    #     print(eval_config)
-    #     diagnostics, forecast_accuracy, irf_results = main(path_to_log, f_kpi, f_disr, f_add, eval_config)
-    #
-    #     diagnostics = add_approach_config_parameters(diagnostics, eval_config)
-    #     forecast_accuracy = add_approach_config_parameters(forecast_accuracy, eval_config)
-    #     irf_results = add_approach_config_parameters(irf_results, eval_config)
-    #
-    #     all_diagnostics = pd.concat([all_diagnostics, diagnostics])
-    #     all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy])
-    #     all_irf_results = pd.concat([all_irf_results, irf_results])
-    #     save_results(all_diagnostics, 'results_diagnostics')
-    #     save_results(all_forecast_accuracy, 'results_forecast_accuracy')
-    #     save_results(all_irf_results, 'results_ir_analysis')
-    # timing.report()
+    # Parse arguments
+    path_to_log, f_kpi, f_disr, f_add = util.parse_arguments()
+    # Call the main function with the collected arguments
+    data_splits = [0.6, 0.7, 0.8]
+    exp_smoothings = [0.6, 0.7, 0.8, 0.9, 1.0]
+    only_base_features = [True, False]
+    eval_configs = list(product(data_splits, exp_smoothings, only_base_features))
+
+    all_diagnostics, all_forecast_accuracy, all_irf_results = pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
+    for eval_config in eval_configs:
+        diagnostics, forecast_accuracy, irf_results = main(path_to_log, f_kpi, f_disr, f_add, eval_config)
+
+        diagnostics = add_approach_config_parameters(diagnostics, eval_config)
+        forecast_accuracy = add_approach_config_parameters(forecast_accuracy, eval_config)
+        irf_results = add_approach_config_parameters(irf_results, eval_config)
+
+        all_diagnostics = pd.concat([all_diagnostics, diagnostics])
+        all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy])
+        all_irf_results = pd.concat([all_irf_results, irf_results])
+        save_results(all_diagnostics, 'results_diagnostics')
+        save_results(all_forecast_accuracy, 'results_forecast_accuracy')
+        save_results(all_irf_results, 'results_ir_analysis')
+    timing.report()
     # Close the program
     sys.exit()
 
