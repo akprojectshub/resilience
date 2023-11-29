@@ -402,17 +402,19 @@ def get_attributes_values(log, option: str = 'len'):
 
     for trace in log:
         for c_attr in all_case_attr:
-            if c_attr in all_case_attr_dict:
-                all_case_attr_dict[c_attr].append(trace.attributes[c_attr])
-            else:
-                all_case_attr_dict[c_attr] = [trace.attributes[c_attr]]
+            if trace.attributes.get(c_attr) is not None:
+                if c_attr in all_case_attr_dict:
+                    all_case_attr_dict[c_attr].append(trace.attributes[c_attr])
+                else:
+                    all_case_attr_dict[c_attr] = [trace.attributes[c_attr]]
 
         for event in trace:
             for attr in all_event_attr:
-                if attr in all_event_attr_dict:
-                    all_event_attr_dict[attr].append(event[attr])
-                else:
-                    all_event_attr_dict[attr] = [event[attr]]
+                if event.get(attr) is not None:
+                    if attr in all_event_attr_dict:
+                        all_event_attr_dict[attr].append(event[attr])
+                    else:
+                        all_event_attr_dict[attr] = [event[attr]]
 
     if option == 'set':
         for key, value in all_case_attr_dict.items():
@@ -430,6 +432,10 @@ def get_attributes_values(log, option: str = 'len'):
                 all_event_attr_dict[key] = len(value)
 
 
+    # remove case and event attributes with just one inique value
+    all_case_attr_dict = {key: value for key, value in all_case_attr_dict.items() if value > 1}
+    all_event_attr_dict = {key: value for key, value in all_event_attr_dict.items() if value > 1}
+
     return all_case_attr_dict, all_event_attr_dict
 
 def case_and_event_attributes_names(log):
@@ -441,9 +447,10 @@ def case_and_event_attributes_names(log):
         for event in trace:
             all_event_attr.append(set(event.keys()))
 
-    all_event_attr = all_event_attr[0].intersection(*all_event_attr)
-    all_case_attr = all_case_attr[0].intersection(*all_case_attr)
-
+    #all_event_attr = all_event_attr[0].intersection(*all_event_attr)
+    #all_case_attr = all_case_attr[0].intersection(*all_case_attr)
+    all_event_attr = all_event_attr[0].union(*all_event_attr)
+    all_case_attr = all_case_attr[0].union(*all_case_attr)
     return all_case_attr, all_event_attr
 
 
