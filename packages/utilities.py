@@ -423,7 +423,12 @@ def get_attributes_values(log, option: str = 'len'):
         for key, value in all_case_attr_dict.items():
             all_case_attr_dict[key] = len(set(value))
         for key, value in all_event_attr_dict.items():
-            all_event_attr_dict[key] = len(set(value))
+            #print(key, type(value[0]))
+            try:
+                all_event_attr_dict[key] = len(set(value))
+            except:
+                all_event_attr_dict[key] = len(value)
+
 
     return all_case_attr_dict, all_event_attr_dict
 
