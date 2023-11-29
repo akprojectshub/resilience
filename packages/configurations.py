@@ -39,7 +39,7 @@ PLOTTING = False
 # EVALUATION PARAMETERS
 ###################################################################
 DATA_SPLIT = 0.7
-EXP_SMOOTHING = 0.6
+EXP_SMOOTHING = 0.8
 ONLY_BASE_FEATURES = False
 ###################################################################
 # TIMEFRAMING
@@ -60,7 +60,8 @@ DEFAULT_INPUT_DIR = os.path.join("input")
 # default output folder for any approach execution
 DEFAULT_OUTPUT_DIR = os.path.join("output")
 # default directory for interim calculation
-INTERIM_CALC_DIR = os.path.join("interim", "opt")
+#INTERIM_CALC_DIR = os.path.join("interim", "opt")
+INTERIM_CALC_DIR = os.path.join("interim")
 
 ###################################################################
 # DEFAULT ABBREVIATIONS FOR FEATURES
