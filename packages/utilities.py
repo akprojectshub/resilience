@@ -458,9 +458,12 @@ def process_argument(arg, default=None):
         return {arg}
 
 
-def load_event_log_names_new(accepted_extension: str = '*.xes', exclude_folder: str = 'archive'):
-    input_dir = Path(config.DEFAULT_INPUT_DIR)
+def load_event_log_names_new(input_folder=None, accepted_extension: str = '*.xes', exclude_folder: str = 'archive'):
 
+    if input_folder is None:
+        input_dir = Path(config.DEFAULT_INPUT_DIR)
+    else:
+        input_dir = Path(input_folder)
     # Use rglob to recursively find all files with a specified extension
     files = input_dir.rglob(accepted_extension)
 
@@ -474,9 +477,9 @@ def load_event_log_names_new(accepted_extension: str = '*.xes', exclude_folder: 
 
 
 
-def load_event_log_names():
+def load_event_log_names(input_folder: config.DEFAULT_INPUT_DIR):
     list_of_files = {}
-    for dir_path, dir_names, filenames in os.walk(config.DEFAULT_INPUT_DIR):
+    for dir_path, dir_names, filenames in os.walk(input_folder):
         for filename in filenames:
             # if filename.endswith('.xes') or filename.endswith('.csv'):
             if filename.endswith('.xes'):
