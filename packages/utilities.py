@@ -24,6 +24,8 @@ from pm4py.statistics.start_activities.common import get as start_activities_com
 from pm4py.statistics.end_activities.common import get as end_activities_common
 import itertools
 import matplotlib.pyplot as plt
+import numpy as np
+from datetime import datetime, timezone
 
 def preprocessing_BPIC20(data_df, log_name):
     if log_name.startswith("BPIC20"):
