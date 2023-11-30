@@ -25,6 +25,19 @@ from pm4py.statistics.end_activities.common import get as end_activities_common
 import itertools
 import matplotlib.pyplot as plt
 
+def preprocessing_BPIC20(data_df, log_name):
+    if log_name.startswith("BPIC20"):
+        datetime_index = data_df.index
+        time_scope_start = datetime(2018, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
+        time_scope_end = datetime(2018, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
+
+        closest_index_start = np.argmin(np.abs(datetime_index - time_scope_start))
+        closest_index_end = np.argmin(np.abs(datetime_index - time_scope_end))
+        data_df_new = data_df[closest_index_start:closest_index_end].copy(deep=True)
+
+    return data_df_new
+
+
 
 def parse_arguments():
     # Check if the number of arguments is between 2 and 5
