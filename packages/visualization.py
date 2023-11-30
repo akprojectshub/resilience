@@ -40,7 +40,7 @@ def plot_process_features_and_disruption_thresholds(data, log_name, window, perc
 
     return None
 
-def plot_process_subfeatures(df, file_name):
+def plot_process_subfeatures(df, file_name, window=None):
     # Plot each column in a 2x2 subplot grid
     fig, axes = plt.subplots(nrows=2, ncols=2, figsize=(10, 8))
 
@@ -49,6 +49,7 @@ def plot_process_subfeatures(df, file_name):
         col = i % 2  # Calculate the column index
         df[column].plot(ax=axes[row, col])
         axes[row, col].set_title(column)
+    file_name = f'{file_name}_window_{window}'
 
     fig.suptitle(file_name, fontsize=16)
 
