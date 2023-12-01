@@ -146,12 +146,15 @@ class EventLogClass:
         return None
 
 
-    def calc_lt_n_last(self, case_lead_time_sort, log_portion=None, ema=None):
+    def calc_lt_n_last(self, case_lead_time_sort, log_portion=0.03, ema=None):
         case_lead_time_sort_cum = [list(chain(*case_lead_time_sort[:i])) for i in range(len(case_lead_time_sort))]
+        case_sum_per_window = [len([x[-1] for x in item]) if len(item) > 0 else 0 for item in case_lead_time_sort]
         n_last = int(len(self.log) * log_portion)
         case_lead_time_sort_cum_avg = []
-        for period_relevant_cases in case_lead_time_sort_cum:
-            period_relevant_cases_durations = [case[-1] for case in period_relevant_cases[-n_last:]]
+        for i, period_relevant_cases in enumerate(case_lead_time_sort_cum):
+            n_relevant = min(max(n_last, case_sum_per_window[i]), len(period_relevant_cases))
+            #print(f"n_lat vs. cases finished in window: {n_last}, {case_sum_per_window[i]} -> {n_relevant}")
+            period_relevant_cases_durations = [case[-1] for case in period_relevant_cases[-n_relevant:]]
             if period_relevant_cases_durations:
                 period_data = pd.DataFrame(period_relevant_cases_durations)
                 period_data_normalized = period_data / self.timeframe_step
@@ -165,7 +168,7 @@ class EventLogClass:
         return case_lead_time_sort_cum_avg
 
 
-    def calc_lead_time_main(self, case_lead_time, log_portion=None, ema=None):
+    def calc_lead_time_main(self, case_lead_time, feature_name, log_portion=None,  ema=None):
         case_lead_time_sort = [sorted(items, key=lambda x: x[0]) for items in case_lead_time]
 
         if log_portion is None:
@@ -173,13 +176,7 @@ class EventLogClass:
         else:
             case_lead_time_calc = self.calc_lt_n_last(case_lead_time_sort, log_portion, ema)
 
-        # metric_key = f'{config.lead_time}'
-        # if log_portion is not None:
-        #     metric_key += f'_{log_portion}'
-        #     if ema is not None:
-        #         metric_key += f'_{ema}_before'
-
-        self.set_calc_feature(case_lead_time_calc, config.lead_time)
+        self.set_calc_feature(case_lead_time_calc, feature_name)
 
         return None
 
