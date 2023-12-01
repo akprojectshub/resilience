@@ -66,7 +66,7 @@ INTERIM_CALC_DIR = os.path.join("interim", "5_logs_filter")
 ###################################################################
 # DEFAULT ABBREVIATIONS FOR FEATURES
 ###################################################################
-lead_time = 'lead_time_03'
+lead_time = 'lead_time_05'
 active_cases = 'act_c'
 arrival_rate = 'arr_r'
 active_resources = 'act_r_unique'
