@@ -93,8 +93,9 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
                     diagnostics = model_diagnostics(log_object, model_fitted, trend, percentile, model_id)
                     all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
                 except:
-                    print(f"Cannot fit a VAR model for '{log_object.log_name}:"
-                          f" {log_object.step_freq}, {trend}, {percentile}, {feature_combi}")
+                    continue
+                    #print(f"Cannot fit a VAR model for '{log_object.log_name}:"
+                    #      f" {log_object.step_freq}, {trend}, {percentile}, {feature_combi}")
 
     return all_diagnostics, all_models, model_id
 
