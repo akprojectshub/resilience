@@ -104,7 +104,8 @@ def calc_forecast_accuracy_measures(actual_values, forecast_values, true_train_v
 
 
 def calc_forecast_accuracy(var_model, train_set, test_set, max_forecast_period, model_diagnostics):
-    kpi = ast.literal_eval(model_diagnostics.kpi.tolist()[0])[0]
+    #kpi = ast.literal_eval(model_diagnostics.kpi.tolist()[0])[0]
+    kpi = model_diagnostics.kpi.tolist()[0]
 
     results = []
     # Select past values used from the trains set for the forecast

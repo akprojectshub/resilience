@@ -22,7 +22,8 @@ def model_diagnostics(log_object, model_fitted, trend, percentile, model_id):
     output[Diagnostics.f_performance.value] = str(list(log_object.resilience_scenario[ResilienceScenarioSets.kpi.value]))
     output[Diagnostics.features_model.value] = len(model_fitted.names)
     output[Diagnostics.features_model_name.value] = ', '.join(str(x) for x in model_fitted.names)
-    output[Diagnostics.kpi.value] = str(list(log_object.resilience_scenario[ResilienceScenarioSets.kpi.value]))
+    #output[Diagnostics.kpi.value] = str(list(log_object.resilience_scenario[ResilienceScenarioSets.kpi.value]))
+    output[Diagnostics.kpi.value] = log_object.kpi
     # Model setting info
     output[Diagnostics.observations.value] = model_fitted.nobs
     output[Diagnostics.window.value] = log_object.step_freq
