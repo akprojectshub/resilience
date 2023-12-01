@@ -56,20 +56,20 @@ TIMEFRAMING = {}
 # DEFAULT DIRECTORIES
 ###################################################################
 # A general input folder for the event logs in xes-format for the main script
-DEFAULT_INPUT_DIR = os.path.join("input")
+DEFAULT_INPUT_DIR = os.path.join("input", "archive", "5_logs_filter")
 # default output folder for any approach execution
 DEFAULT_OUTPUT_DIR = os.path.join("output")
 # default directory for interim calculation
 #INTERIM_CALC_DIR = os.path.join("interim", "opt")
-INTERIM_CALC_DIR = os.path.join("interim")
+INTERIM_CALC_DIR = os.path.join("interim", "5_logs_filter")
 
 ###################################################################
 # DEFAULT ABBREVIATIONS FOR FEATURES
 ###################################################################
-lead_time = 'lead_time'
+lead_time = 'lead_time_03'
 active_cases = 'act_c'
 arrival_rate = 'arr_r'
-active_resources = 'act_r'
+active_resources = 'act_r_unique'
 time = 'time'
 
 ###################################################################
