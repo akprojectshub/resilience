@@ -215,7 +215,7 @@ def create_path_to_interim_file(log_path, window: str, resilience_scenario: dict
 
 
 def save_log_object_to_interim_folder(log_object, log_path, window, resilience_scenario):
-    if config.INTERIM_SAVE:
+    if config.INTERIM_SAVE and not config.INTERIM_USE:
         file_path = create_path_to_interim_file(log_path, window, resilience_scenario)
         file_path = Path(file_path)
         with file_path.open('wb') as file:
