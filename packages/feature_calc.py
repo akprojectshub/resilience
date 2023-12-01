@@ -113,14 +113,21 @@ class EventLogClass:
             self.set_calc_feature(case_active, config.active_cases)
 
         if config.lead_time in self.metric_name_initial:
-            self.calc_lead_time_main(case_lead_time, log_portion=0.03)
+            self.calc_lead_time_main(case_lead_time, log_portion=None, feature_name='lead_time_00', ema=None)
+            self.calc_lead_time_main(case_lead_time, log_portion=0.01, feature_name='lead_time_01', ema=None)
+            self.calc_lead_time_main(case_lead_time, log_portion=0.03, feature_name='lead_time_03', ema=None)
+            self.calc_lead_time_main(case_lead_time, log_portion=0.05, feature_name='lead_time_05', ema=None)
+            #self.calc_lead_time_main(case_lead_time, log_portion=0.07, feature_name='lead_time_07', ema=None)
 
         if config.arrival_rate in self.metric_name_initial:
             self.set_calc_feature(case_arrival_rate, config.arrival_rate)
 
-        if resource_attr is not None and config.active_resources in self.metric_name_initial:
+        #if resource_attr is not None and config.active_resources in self.metric_name_initial:
+        if resource_attr is not None:
             active_resource_unique = [len(set(x)) for x in active_resource]
-            self.set_calc_feature(active_resource_unique, config.active_resources)
+            self.set_calc_feature(active_resource_unique, "act_r_unique")
+            active_resource_task = [len(x)/len(set(x)) if len(set(x)) > 0 else 0 for x in active_resource]
+            self.set_calc_feature(active_resource_task, "act_r_prod")
 
         return None
 
