@@ -225,10 +225,6 @@ def main(path_to_log=None, f_perf=None, f_disr=None, f_add=None, eval_configs=No
     return all_diagnostics, all_forecast_accuracy, all_irf_results
 
 
-def multi_processing():
-    # TODO: write a function for multiprocessing
-    return None
-
 
 def analysis_of_disruptions(path_to_log, f_perf, f_disr, f_add):
     # Set approach configurations
@@ -258,45 +254,17 @@ def analysis_of_disruptions(path_to_log, f_perf, f_disr, f_add):
     return None
 
 
-def calc_interim_data():
-
-    # Parse arguments
-    path_to_log, f_perf, f_disr, f_add = util.parse_arguments()
-
-    # Set approach configurations
-    configurations = set_approach_configuration()
-    # Set approach input: resilience scenario and paths to logs
-    resilience_scenario = define_resilience_scenario(f_perf, f_disr, f_add)
-    # Set approach input: paths to logs
-    log_paths = paths_to_logs(path_to_log)
-    # create approach arguments
-    all_settings = creat_settings(log_paths, configurations)
-    # Extract settings
-    for settings in all_settings:
-        for setting in settings:
-            log_path = setting[0]
-            window = setting[1]
-            file_path = util.create_path_to_interim_file(log_path, window, resilience_scenario)
-            if not file_path.exists():
-                print(file_path)
-                # Calculated time series for all features in the resilience scenario
-                data_object = calculate_time_series(log_path, window, resilience_scenario)
-
-
 if __name__ == "__main__":
 
     # Timing: start
     timing = util.ExecutionTiming()
 
-    #calc_interim_data()
-
-
     # Parse arguments
     path_to_log, f_kpi, f_disr, f_add = util.parse_arguments()
     # Call the main function with the collected arguments
-    data_splits = [0.6, 0.7, 0.8]
-    exp_smoothings = [0.6, 0.7, 0.8, 0.9, 1.0]
-    only_base_features = [True, False]
+    data_splits = [0.7, 0.6, 0.8]
+    exp_smoothings = [0.8, 0.9, 1.0]
+    only_base_features = [False, True]
     eval_configs = list(product(data_splits, exp_smoothings, only_base_features))
 
     all_diagnostics, all_forecast_accuracy, all_irf_results = pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
