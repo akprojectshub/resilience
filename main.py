@@ -111,6 +111,11 @@ def approach(settings, resilience_scenario):
         log_path, window, percentiles, trends, data_split, exp_smoothing, only_base_feature = setting
         # Calculated time series for all features in the resilience scenario
         data_object = calculate_time_series(log_path, window, resilience_scenario)
+        #data_object.kpi = next(iter(resilience_scenario['kpi']))
+
+        all_values = [value for inner_dict in resilience_scenario.values() for value in inner_dict]
+        data_object.metrics_df = data_object.metrics_df[all_values]
+
         # Clean-up data
         data_clean = util.data_clean_up(data_object.metrics_df)
         # Apply time series smoothing
