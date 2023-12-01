@@ -164,6 +164,7 @@ def generate_feature_combinations(resilience_scenario, only_base=config.ONLY_BAS
     if only_base:
         base_combination = [value for values in resilience_scenario.values() for value in values]
         combinations = [base_combination]
+        # TODO: make sure that additional features are not considered???
     else:
         for kpi_value in kpi_values:
             for r in range(1, len(f_disr_values)+1):
@@ -241,7 +242,7 @@ def try_to_load_log_object(log_path, window: str, resilience_scenario: dict):
         if file_path.exists():
             with file_path.open('rb') as file:
                 log_object = pickle.load(file)
-            print(f"Interim data for the log object is used: {log_path}")
+            print(f"Interim data is used: {log_path}, window: {window}")
 
     return log_object
 
