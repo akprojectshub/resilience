@@ -485,22 +485,19 @@ def process_argument(arg, default=None):
         return {arg}
 
 
-def load_event_log_names_new(input_folder=None, accepted_extension: str = '*.xes', exclude_folder: str = 'archive'):
+def load_event_log_names_new(input_folder=None, accepted_extension: str = '.xes'):
 
     if input_folder is None:
         input_dir = Path(config.DEFAULT_INPUT_DIR)
     else:
         input_dir = Path(input_folder)
     # Use rglob to recursively find all files with a specified extension
-    files = input_dir.rglob(accepted_extension)
+    files = [file for file in input_dir.iterdir() if file.is_file() and file.suffix == accepted_extension]
 
-    # Filter for files with the specified extension
-    list_of_files = [file for file in files if file.is_file() and exclude_folder not in file.parts]
-
-    if not list_of_files:
+    if not files:
         raise FileNotFoundError("No files found with the specified extension in the input directory.")
 
-    return list(list_of_files)
+    return files
 
 
 
