@@ -26,14 +26,12 @@ if __name__ == "__main__":
 
     # Parse arguments
     path_to_log, f_kpi, f_disr, f_add = util.parse_arguments()
-    data_splits = [0.7, 0.6, 0.8]
+    data_splits = [0.7, 0.6, 0.8, 0.5]
     exp_smoothings = [0.8, 0.9, 1.0]
     only_base_features = [False, True]
     eval_configs = list(product(data_splits, exp_smoothings, only_base_features))
 
     args_list = [(path_to_log, f_kpi, f_disr, f_add, eval_config) for eval_config in eval_configs]
-
-    args_list = args_list[:2]
 
     # Use multiprocessing Pool to parallelize execution
     num_cpus = cpu_count() - 2
