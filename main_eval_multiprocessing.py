@@ -27,7 +27,7 @@ if __name__ == "__main__":
     # Parse arguments
     path_to_log, f_kpi, f_disr, f_add = util.parse_arguments()
     data_splits = [0.7, 0.6, 0.8, 0.5]
-    exp_smoothings = [0.8, 0.9, 1.0]
+    exp_smoothings = [1.0]
     only_base_features = [False, True]
     eval_configs = list(product(data_splits, exp_smoothings, only_base_features))
 

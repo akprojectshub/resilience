@@ -124,7 +124,7 @@ def approach(settings, resilience_scenario):
         #visual.plot_process_features_and_disruption_thresholds(data_clean_smoothed, data_object.log_name, data_object.step_freq)
 
         # Fit VAR models
-        diagnostics, models, model_id = fit_VAR_models(data_object, data_clean_smoothed, resilience_scenario, percentiles, trends, model_id, data_split, only_base_feature)
+        diagnostics, models, model_id = fit_VAR_models(data_object, data_clean, resilience_scenario, percentiles, trends, model_id, data_split, only_base_feature)
         all_models.extend(models)
         all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
 
@@ -264,7 +264,7 @@ if __name__ == "__main__":
     path_to_log, f_kpi, f_disr, f_add = util.parse_arguments()
     # Call the main function with the collected arguments
     data_splits = [0.7, 0.6, 0.8]
-    exp_smoothings = [0.8, 0.9, 1.0]
+    exp_smoothings = [1.0]
     only_base_features = [False, True]
     eval_configs = list(product(data_splits, exp_smoothings, only_base_features))
 
