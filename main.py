@@ -113,7 +113,7 @@ def approach(settings, resilience_scenario):
         # Clean-up data
         data_clean = util.data_clean_up(data_object.metrics_df)
         # Apply time series smoothing
-        data_clean_smoothed = util.data_smoothing(data_clean, alpha=exp_smoothing)
+        #data_clean_smoothed = util.data_smoothing(data_clean, alpha=exp_smoothing)
         #visual.plot_process_features_and_disruption_thresholds(data_clean_smoothed, data_object.log_name, data_object.step_freq)
 
         # Fit VAR models
