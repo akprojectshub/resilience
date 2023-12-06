@@ -127,7 +127,10 @@ def calc_forecast_accuracy(var_model, train_set, test_set, max_forecast_period, 
         accuracy_row['Forecast Period'] = period
         results.append(accuracy_row)
 
-    results_df = pd.concat(results, ignore_index=True)
+    if not results:
+        results_df = pd.DataFrame(data=[[0, 0]], columns=['No_measures', 'Forecast Period'])
+    else:
+        results_df = pd.concat(results, ignore_index=True)
 
     return results_df
 
