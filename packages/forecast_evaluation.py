@@ -86,7 +86,7 @@ def calc_forecast_accuracy_measures(actual_values, forecast_values, true_train_v
     mape = calc_mean_average_percentage_error(actual_values, forecast_values)
     wape = calc_weighted_average_percentage_error(actual_values, forecast_values)
     mase = calc_mean_absolute_scaled_error(actual_values, forecast_values, true_train_values)
-    #nd = calc_normalized_deviation(actual_values, forecast_values)
+    nd = calc_normalized_deviation(actual_values, forecast_values)
 
     result = {ForecastAccuracy.mae.value: mae,
               ForecastAccuracy.mpe.value: mpe,
@@ -97,7 +97,7 @@ def calc_forecast_accuracy_measures(actual_values, forecast_values, true_train_v
               ForecastAccuracy.bias_norm.value: bias_norm,
               ForecastAccuracy.mape.value: mape,
               ForecastAccuracy.wape.value: wape,
-              #ForecastAccuracy.nd.value: nd,
+              ForecastAccuracy.nd.value: nd,
               ForecastAccuracy.mase.value: mase}
 
     return pd.DataFrame([result])
