@@ -68,16 +68,9 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
 
     for percentile in percentiles:
         data = util.remove_workup_and_cool_down_phases(data_clean, q_level=percentile)
-
-        #visual.plot_process_features_and_disruption_thresholds(data, log_object.log_name, log_object.step_freq, percentile, significance=0)
-        #continue
-
         # Simple one-time split:
         data_clean_train, data_clean_test = util.split_data(data, split_par=data_split)
-        #tscv = TimeSeriesSplit(n_splits=5)
-        #for train_index, test_index in tscv.split(data):
-        #    data_clean_train = data.iloc[train_index]
-        #    data_clean_test = data.iloc[test_index]
+
         disruptions = util.detect_actual_disruption(data, resilience_scenario)
         scope_features = util.generate_feature_combinations(resilience_scenario, only_base=only_base_feature)
         for feature_combi_init in scope_features:
@@ -262,26 +255,12 @@ if __name__ == "__main__":
 
     # Parse arguments
     path_to_log, f_kpi, f_disr, f_add = util.parse_arguments()
-    # Call the main function with the collected arguments
-    data_splits = [0.7, 0.6, 0.8]
-    exp_smoothings = [1.0]
-    only_base_features = [False, True]
-    eval_configs = list(product(data_splits, exp_smoothings, only_base_features))
 
-    all_diagnostics, all_forecast_accuracy, all_irf_results = pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
-    for eval_config in eval_configs:
-        diagnostics, forecast_accuracy, irf_results = main(path_to_log, f_kpi, f_disr, f_add, eval_config)
+    diagnostics, forecast_accuracy, irf_results = main(path_to_log, f_kpi, f_disr, f_add)
 
-        diagnostics = add_approach_config_parameters(diagnostics, eval_config)
-        forecast_accuracy = add_approach_config_parameters(forecast_accuracy, eval_config)
-        irf_results = add_approach_config_parameters(irf_results, eval_config)
-
-        all_diagnostics = pd.concat([all_diagnostics, diagnostics])
-        all_forecast_accuracy = pd.concat([all_forecast_accuracy, forecast_accuracy])
-        all_irf_results = pd.concat([all_irf_results, irf_results])
-        save_results(all_diagnostics, 'results_diagnostics')
-        save_results(all_forecast_accuracy, 'results_forecast_accuracy')
-        save_results(all_irf_results, 'results_ir_analysis')
+    save_results(diagnostics, 'results_diagnostics')
+    save_results(forecast_accuracy, 'results_forecast_accuracy')
+    save_results(irf_results, 'results_ir_analysis')
     timing.report()
     # Close the program
     sys.exit()
