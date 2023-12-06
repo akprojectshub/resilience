@@ -30,9 +30,9 @@ def format_and_save_dataframe(df):
 
     # Concatenate the average values and standard deviations to the DataFrame
     df = pd.concat([df, avg_values[avg_values['Measures'] == 'MPE']], ignore_index=True)
-    df = pd.concat([df, std_devs[avg_values['Measures'] == 'MPE']], ignore_index=True)
+    df = pd.concat([df, std_devs[std_devs['Measures'] == 'MPE']], ignore_index=True)
     df = pd.concat([df, avg_values[avg_values['Measures'] == 'MAPE']], ignore_index=True)
-    df = pd.concat([df, std_devs[avg_values['Measures'] == 'MAPE']], ignore_index=True)
+    df = pd.concat([df, std_devs[std_devs['Measures'] == 'MAPE']], ignore_index=True)
 
     # Round numeric columns
     df = df.round(0)
