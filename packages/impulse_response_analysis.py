@@ -192,7 +192,7 @@ def resilience_analysis_standard(resilience_scenario,
                                  all_diagnostics,
                                  all_models,
                                  forecast_horizon: float = 0.5,
-                                 tol_level: float = 0.05):
+                                 tol_level: float = 0.1):
     # TODO: optimal choice for the forecast horizon?
     # TODO: how to specify the tol_deviation?
 
