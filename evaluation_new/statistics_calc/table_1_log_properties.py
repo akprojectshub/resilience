@@ -110,11 +110,12 @@ if __name__ == "__main__":
     input_folder = "../../" + config.DEFAULT_INPUT_DIR
     output_folder = "../results"
     file_name = 'table_1_log_properties'
+    #file_name = 'table_2_log_properties_municipality'
 
-    output_log_info = pd.read_csv(f'{output_folder}/{file_name}.csv')
-    caption = "Properties of the considered real-life event logs."
-    label = "tab:data_collection"
-    create_latex_table(output_log_info, caption, label)
+    #output_log_info = pd.read_csv(f'{output_folder}/{file_name}.csv')
+    #caption = "Properties of the considered real-life event logs."
+    #label = "tab:data_collection"
+    #create_latex_table(output_log_info, caption, label)
 
     main(input_folder, output_folder, file_name)
 
