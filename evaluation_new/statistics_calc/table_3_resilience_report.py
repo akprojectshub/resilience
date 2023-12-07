@@ -19,6 +19,12 @@ def new_column_value_maximum_impact(row):
     else:
         return -row['lower_' + 'maximum_impact']
 
+def new_column_value_cum_loss(row):
+    if "Increase" in row['impulse_feature']:
+        return row['upper_' + 'cum_loss']
+    else:
+        return -row['lower_' + 'cum_loss']
+
         # Define your custom function to determine the value based on the string
 def your_custom_function(cell_value, df, condition_column, value_column):
     if "Increase" in cell_value:
@@ -26,7 +32,7 @@ def your_custom_function(cell_value, df, condition_column, value_column):
         return df.loc[df[condition_column] == cell_value, 'upper_' + value_column].values[0]
     else:
         # Return a default value or handle other cases
-        return df.loc[df[condition_column] == cell_value, 'lower_' + value_column].values[0]
+        return -df.loc[df[condition_column] == cell_value, 'lower_' + value_column].values[0]
 
 
 def raw_data_formatting(input_file, output_file):
@@ -52,9 +58,11 @@ def raw_data_formatting(input_file, output_file):
     df_scope['time_to_impact'] = df_scope.apply(new_column_value_time_to_impact, axis=1)
     df_scope['recovery_time'] = df_scope.apply(new_column_value_recovery_time, axis=1)
     df_scope['maximum_impact'] = df_scope.apply(new_column_value_maximum_impact, axis=1)
+    df_scope['cum_loss'] = df_scope.apply(new_column_value_cum_loss, axis=1)
 
     # Cum loss is defined as the sum of upper and lower cum-loss values
-    df_scope['cum_loss'] = df_scope['upper_cum_loss'] + df_scope['lower_cum_loss']
+    #df_scope['cum_loss'] = df_scope['upper_cum_loss'] + df_scope['lower_cum_loss']
+    #df_scope['cum_loss'] = df['cum_loss']
 
     # Round float values
     df_scope[['maximum_impact', 'cum_loss']] = df_scope[['maximum_impact', 'cum_loss']].round(1)
@@ -85,9 +93,17 @@ def raw_data_formatting(input_file, output_file):
                  ('Decrease in avl. resources', 'M5')]
     sorted_pivot_df = sorted_pivot_df[new_order]
 
-    # Set integer values
+    # Rescale semi-month to weeks by multiplying all values by 2
+    # This step is only relevant if the results are calculated in semi-months (for paper Table 3 only)
+    sorted_pivot_df = sorted_pivot_df * 2
+
+    # Set value format
     sorted_pivot_df.loc['time_to_impact'] = sorted_pivot_df.loc['time_to_impact'].astype(int).map("{:.0f}".format)
     sorted_pivot_df.loc['recovery_time'] = sorted_pivot_df.loc['recovery_time'].astype(int).map("{:.0f}".format)
+
+    # Rename index
+    index_mapping = {'time_to_impact': 'Time-to-impact (wks)', 'recovery_time': 'Recovery time (wks)', 'maximum_impact': 'Max. deviation (wks)', 'cum_loss': 'Cum.\ perf.\ los'}
+    sorted_pivot_df = sorted_pivot_df.rename(index=index_mapping)
 
     # Reset index and save the latex table
     sorted_pivot_df.reset_index(inplace=True)
@@ -99,7 +115,7 @@ def raw_data_formatting(input_file, output_file):
 if __name__ == "__main__":
     # Input and output folders
     input_file = Path("..", "..", "output", "results_ir_analysis.csv")
-    output_file = Path("..", "results", "table_3_resilience_report_lt03_W.tex")
+    output_file = Path("..", "results", "table_3_resilience_report_lt03_SM_tol_0.10.tex")
 
     # Ensure output folder exists
     output_file.parent.mkdir(parents=True, exist_ok=True)
