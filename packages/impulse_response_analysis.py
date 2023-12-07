@@ -4,6 +4,7 @@ from pandas import Timestamp
 
 from packages.axillary_classes import IRAfields, ResilienceScenarioSets
 from packages.utilities import get_opt_model
+from scipy import stats
 
 
 def create_irf_report(resilience_measures, all_diagnostics, tol_level):
@@ -28,7 +29,8 @@ def get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol
 
 
 def get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario):
-    result = pd.DataFrame()
+
+    result_expected = pd.DataFrame()
 
     kpi = [feature for feature in opt_irf.model.names if feature in resilience_scenario[ResilienceScenarioSets.kpi.value]][0]
     kpi_index = opt_irf.model.names.index(kpi)
@@ -40,10 +42,21 @@ def get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scena
                 response_values_selected = response_values[kpi_index][feature_index]
                 selected_value_df = pd.DataFrame(response_values_selected, index=[feature], columns=[horizon_h])
                 temp = pd.concat([temp, selected_value_df], axis=1)
+            result_expected = pd.concat([result_expected, temp], axis=0)
 
-            result = pd.concat([result, temp], axis=0)
+    # get standard errors
+    result_stderr = pd.DataFrame()
+    for feature_index, feature in enumerate(opt_irf.model.names):
+        if feature != kpi:
+            temp = pd.DataFrame()
+            for horizon_h, response_values in enumerate(opt_irf.stderr()):
+                response_values_selected = response_values[kpi_index][feature_index]
+                selected_value_df = pd.DataFrame(response_values_selected, index=[feature], columns=[horizon_h])
+                temp = pd.concat([temp, selected_value_df], axis=1)
+            result_stderr = pd.concat([result_stderr, temp], axis=0)
 
-    return result
+
+    return result_expected, result_stderr
 
 
 def get_irf_analysis(opt_model, forecast_horizon):
@@ -179,7 +192,7 @@ def resilience_analysis_standard(resilience_scenario,
                                  all_diagnostics,
                                  all_models,
                                  forecast_horizon: float = 0.5,
-                                 tol_level: float = 0.01):
+                                 tol_level: float = 0.05):
     # TODO: optimal choice for the forecast horizon?
     # TODO: how to specify the tol_deviation?
 
@@ -187,13 +200,51 @@ def resilience_analysis_standard(resilience_scenario,
     forecast_horizon_max = int(round(opt_model.nobs * forecast_horizon, 0))
     opt_irf, ir_analysis_successful = get_irf_analysis(opt_model, forecast_horizon_max)
 
+    import matplotlib.pyplot as plt
+    opt_irf.plot(plot_stderr=True)
+    plt.show()
+
+    model_features = opt_irf.model.names
+    kpi_feature = [string for string in opt_irf.model.names if 'lead_time' in string]
+
+    for feature in model_features:
+        if 'lead_time' not in feature:
+            opt_irf.plot(impulse=feature, response=kpi_feature[0], plot_stderr=True)
+            plt.show()
+
+
+
     if ir_analysis_successful:
-        irf_values = get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario)
+        irf_values, irf_stderr = get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario)
         feature_impulse_shocks = set_feature_impulse_shocks(opt_model)
         irf_values_scaled = rescale_response_values(irf_values, feature_impulse_shocks)
+        irf_stderr_scaled = rescale_response_values(irf_stderr, feature_impulse_shocks)
         tol_deviation = get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level)
         resilience_measures = get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario)
+
+        # Extend report with upper values
+        q = stats.norm.ppf(1 - 0.05 / 2)
+        irf_values_scaled_upper = irf_values_scaled + q * irf_stderr_scaled
+        resilience_measures_upper = get_resilience_measure(irf_values_scaled_upper, tol_deviation, resilience_scenario)
+        scope_columns = ['time_to_impact',
+                         'time_to_recover',
+                         'recovery_time',
+                         'maximum_impact',
+                         'max_impact_moment',
+                         'cum_loss']
+        resilience_measures_upper = resilience_measures_upper[scope_columns]
+        resilience_measures_upper.columns = ['upper_' + col for col in resilience_measures_upper.columns]
+        resilience_measures = pd.merge(resilience_measures, resilience_measures_upper, left_index=True, right_index=True, how='left')
+
+        # Extend report with lower values
+        irf_values_scaled_lower = irf_values_scaled - q * irf_stderr_scaled
+        resilience_measures_lower = get_resilience_measure(irf_values_scaled_lower, tol_deviation, resilience_scenario)
+        resilience_measures_lower = resilience_measures_lower[scope_columns]
+        resilience_measures_lower.columns = ['lower_' + col for col in resilience_measures_lower.columns]
+        resilience_measures = pd.merge(resilience_measures, resilience_measures_lower, left_index=True, right_index=True, how='left')
+
         report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
+
     else:
         resilience_measures = get_resilience_measure(None, 'failed', resilience_scenario)
         report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
