@@ -1,14 +1,41 @@
 import pandas as pd
 from pathlib import Path
 
+def new_column_value_time_to_impact(row):
+    if "Increase" in row['impulse_feature']:
+        return row['upper_' + 'time_to_impact']
+    else:
+        return row['lower_' + 'time_to_impact']  # You can set a default value or handle other conditions
+
+def new_column_value_recovery_time(row):
+    if "Increase" in row['impulse_feature']:
+        return row['upper_' + 'recovery_time']
+    else:
+        return row['lower_' + 'recovery_time']
+
+def new_column_value_maximum_impact(row):
+    if "Increase" in row['impulse_feature']:
+        return row['upper_' + 'maximum_impact']
+    else:
+        return -row['lower_' + 'maximum_impact']
+
+        # Define your custom function to determine the value based on the string
+def your_custom_function(cell_value, df, condition_column, value_column):
+    if "Increase" in cell_value:
+        # Return the value from another column based on your condition
+        return df.loc[df[condition_column] == cell_value, 'upper_' + value_column].values[0]
+    else:
+        # Return a default value or handle other cases
+        return df.loc[df[condition_column] == cell_value, 'lower_' + value_column].values[0]
+
 
 def raw_data_formatting(input_file, output_file):
     # Load CSV into DataFrame
     df = pd.read_csv(input_file)
 
     # Define data scope
-    columns_in_scope = ['log_name', 'impulse_feature', 'time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']
-    df_scope = df[columns_in_scope].copy(deep=True)
+    columns_in_scope = ['log_name', 'impulse_feature', '_time_to_impact', '_recovery_time', '_maximum_impact', '_cum_loss']
+    df_scope = df[df.columns[df.columns.str.contains('|'.join(columns_in_scope))]].copy(deep=True)
 
     # Rename column
     df_scope['log_name'] = df_scope['log_name'].str.split('.').str[0].str.replace('_', '_M').str.split('_').str[1]
@@ -19,20 +46,22 @@ def raw_data_formatting(input_file, output_file):
                         'act_r_unique': 'Decrease in avl. resources'}
     df_scope['impulse_feature'] = df_scope['impulse_feature'].replace(replacement_dict)
 
-    # Adjust the response effect based on whether the impulse increases or decreases
-    df_scope['maximum_impact'] = df_scope.apply(lambda row: row['maximum_impact'] * -1 if 'decrease' in row['impulse_feature'].lower() else row['maximum_impact'], axis=1)
-    df_scope['cum_loss'] = df_scope.apply(lambda row: row['cum_loss'] * -1 if 'decrease' in row['impulse_feature'].lower() else row['cum_loss'], axis=1)
+    # Define resilience measures based on whether the feature is increased or decreased
+    # If increased: we take the Time-to-impact, recovery time, and max impact from the upper values
+    # If decreased: we take the Time-to-impact, recovery time, and max impact from the lower values (note max. impact is taken with the negative sign)
+    df_scope['time_to_impact'] = df_scope.apply(new_column_value_time_to_impact, axis=1)
+    df_scope['recovery_time'] = df_scope.apply(new_column_value_recovery_time, axis=1)
+    df_scope['maximum_impact'] = df_scope.apply(new_column_value_maximum_impact, axis=1)
 
-    # TODO: keep only positive values that increase the lead time
-    print()
-
+    # Cum loss is defined as the sum of upper and lower cum-loss values
+    df_scope['cum_loss'] = df_scope['upper_cum_loss'] + df_scope['lower_cum_loss']
 
     # Round float values
     df_scope[['maximum_impact', 'cum_loss']] = df_scope[['maximum_impact', 'cum_loss']].round(1)
 
     # Transform the table
     values = ['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']
-    pivot_df = df_scope[columns_in_scope].pivot_table(columns=['impulse_feature', 'log_name'], values=values)
+    pivot_df = df_scope.pivot_table(columns=['impulse_feature', 'log_name'], values=values)
 
     # Sort rows
     sort_columns = ['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']
@@ -70,7 +99,7 @@ def raw_data_formatting(input_file, output_file):
 if __name__ == "__main__":
     # Input and output folders
     input_file = Path("..", "..", "output", "results_ir_analysis.csv")
-    output_file = Path("..", "results", "table_3_resilience_report_lt03_W_adj.tex")
+    output_file = Path("..", "results", "table_3_resilience_report_lt03_W.tex")
 
     # Ensure output folder exists
     output_file.parent.mkdir(parents=True, exist_ok=True)
