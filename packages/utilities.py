@@ -216,7 +216,7 @@ def create_path_to_interim_file(log_path, window: str, resilience_scenario: dict
 
 
 def save_log_object_to_interim_folder(log_object, log_path, window, resilience_scenario):
-    if config.INTERIM_SAVE and not config.INTERIM_USE:
+    if config.INTERIM_SAVE:
         file_path = create_path_to_interim_file(log_path, window, resilience_scenario)
         file_path = Path(file_path)
         with file_path.open('wb') as file:
@@ -315,23 +315,19 @@ def select_case_end_activity(log, decreasing_factor=0):
     return ea_list_focus
 
 
-def remove_workup_and_cool_down_phases(data, q_level):
+def remove_workup_and_cool_down_phases(log_object, data, q_level):
     # select active cases without zeros
-    data_without_zeros = data.act_c[data.act_c >= 2].to_frame()
+    data_without_zeros = log_object.act_c[log_object.act_c > 2].dropna()
+
     # TODO: sometimes there are period without or with only one trace that makes sense to ignore
     #data_without_zeros = wucd_act_c[wucd_act_c > 0]
 
     # warm-up detection based on active cases
     cut_value = np.quantile(data_without_zeros, q_level)
-    in_scope_windows = [idx for idx, val in enumerate(data.act_c) if val > cut_value]
+    in_scope_windows = [idx for idx, val in enumerate(log_object.act_c.values) if val > cut_value]
     warm_up_cut_window = in_scope_windows[0]
     # cool-down detection based on active cases
     cool_down_cut_window = in_scope_windows[-1]
-    # Print WUCD step evaluation statement
-    new_len = len(data[warm_up_cut_window:cool_down_cut_window])
-    # print(f"WUCD: removed {len(data) - new_len} from {len(data)} "
-    #       f"(wu: {warm_up_cut_window}, cd: {len(data) - cool_down_cut_window}). "
-    #       f"Setting: cut-off {q_level}")
     result = data[warm_up_cut_window:cool_down_cut_window]
 
     return result

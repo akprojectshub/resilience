@@ -22,7 +22,8 @@ FEATURES_A = {}
 ###################################################################
 # HYPERPARAMETERS
 ###################################################################
-WINDOWS = ['D', '4D', 'W', 'SM', 'M']
+#WINDOWS = ['D', '4D', 'W', 'SM', 'M']
+WINDOWS = ['SM']
 PERCENTILES = [0.01, 0.05, 0.1, 0.15, 0.2]
 TRENDS = ["n", "c", "ct"]
 
@@ -61,13 +62,15 @@ DEFAULT_INPUT_DIR = os.path.join("input")
 DEFAULT_OUTPUT_DIR = os.path.join("output")
 # default directory for interim calculation
 #INTERIM_CALC_DIR = os.path.join("interim", "opt")
-INTERIM_CALC_DIR = os.path.join("interim")
+#INTERIM_CALC_DIR = os.path.join("interim")
+INTERIM_CALC_DIR = os.path.join("interim", "experiment_2_2")
 
 ###################################################################
 # DEFAULT ABBREVIATIONS FOR FEATURES
 ###################################################################
 lead_time = 'lead_time_03'
 active_cases = 'act_c'
+active_case_types = 'act_c_types'
 arrival_rate = 'arr_r'
 active_resources = 'act_r_unique'
 time = 'time'
@@ -76,7 +79,8 @@ time = 'time'
 # DEFAULT RESILIENCE SCENARIO
 ###################################################################
 f_performance = {lead_time}
-f_disruption = {active_cases, arrival_rate, active_resources}
+#f_disruption = {active_cases, arrival_rate, active_resources}
+f_disruption = {active_case_types}
 f_additional = {}
 
 ###################################################################

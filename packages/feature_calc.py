@@ -58,7 +58,8 @@ class EventLogClass:
     def compute_features(self):
 
         self.compute_standard_features()
-
+        if "act_c_types" in self.get_features_from_resilience_scenario():
+            self.compute_case_level_features("act_c_types", 'parts')
         return None
 
     def compute_standard_features(self):
@@ -248,3 +249,64 @@ class EventLogClass:
         setattr(self, 'data_df', data)
 
         return data
+
+
+    def compute_case_level_features(self, feature_name, case_attr_name):
+
+        # Initial outcome variable
+        periods = [str(i) for i in range(len(self.timeframe[1:]))]
+        outcome = {}
+        for i in periods:
+            outcome[str(i)] = dict()
+
+        # Pre-processing
+        case_info = case_statistics.get_cases_description(self.log)
+        timeframe_timestamps = [x.timestamp() for x in self.timeframe]
+        # Main loop
+        count = 0
+        for trace in tqdm(self.log, desc=f"Case-level feature calculations '{case_attr_name}'",
+                          leave=False):
+            info = case_info[trace.attributes['concept:name']]
+            windows_start = [i for i, x in enumerate(timeframe_timestamps) if x >= info['startTime']][0]
+            windows_end = [i for i, x in enumerate(timeframe_timestamps) if x >= info['endTime']][0]
+            if feature_name.split('_')[1] == 'arr':
+                windows = [windows_start]
+            else:
+                windows = [i for i in range(windows_start, windows_end)]
+            try:
+                attr_value = trace.attributes[case_attr_name]
+                for window in windows:
+                    if attr_value in outcome[str(window)]:
+                        outcome[str(window)][attr_value] += 1
+                    else:
+                        outcome[str(window)][attr_value] = 1
+            except:
+                count += 1
+                continue
+        ratio = round(count / len(self.log) * 100, 2)
+        print(f"Log {config.FILE_NAME}: trace attribute '{case_attr_name}' is not present in {ratio} % of traces")
+
+        # Post-processing
+        result = self.nest_dect_to_sorted_df(outcome)
+
+        # Assigning values
+        for attr, attr_v in result.iterrows():
+            attr_name_created = feature_name + '_' + case_attr_name + '_' + attr.replace(' ', '_')
+            data_df = pd.DataFrame(attr_v.values, index=self.timeframe[1:], columns=[attr_name_created])
+            data_df.index.name = 'time'
+            self.metric_name_calc.append(attr_name_created)
+            setattr(self, attr_name_created, data_df)
+
+        return None
+
+    def nest_dect_to_sorted_df(self, dictionary: dict):
+
+        outcome = pd.DataFrame(dictionary)
+        outcome = outcome.fillna(0)
+        outcome_pd_sort = outcome.loc[outcome.transpose().sum().sort_values(ascending=False).index]
+        result = outcome_pd_sort[:3]
+        #first_three_rows = outcome_pd_sort.head(3)
+        #sum_of_remaining_rows = outcome_pd_sort.iloc[3:].sum().rename('other')
+        #result_dataframe = pd.concat([first_three_rows, sum_of_remaining_rows.to_frame().T])
+
+        return result

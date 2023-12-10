@@ -67,12 +67,13 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
     all_models = []
 
     for percentile in percentiles:
-        data = util.remove_workup_and_cool_down_phases(data_clean, q_level=percentile)
+        data = util.remove_workup_and_cool_down_phases(log_object, data_clean, q_level=percentile)
         # Simple one-time split:
         data_clean_train, data_clean_test = util.split_data(data, split_par=data_split)
 
         disruptions = util.detect_actual_disruption(data, resilience_scenario)
         scope_features = util.generate_feature_combinations(resilience_scenario, only_base=only_base_feature)
+
         for feature_combi_init in scope_features:
             feature_combi = [feature for feature in feature_combi_init if feature in data_clean_train.columns]
             if log_object.kpi not in feature_combi or len(feature_combi) < 2:
@@ -86,9 +87,9 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
                     diagnostics = model_diagnostics(log_object, model_fitted, trend, percentile, model_id)
                     all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
                 except:
+                    print(f"Cannot fit a VAR model for '{log_object.log_name}:"
+                         f" {log_object.step_freq}, {trend}, {percentile}, {feature_combi}")
                     continue
-                    #print(f"Cannot fit a VAR model for '{log_object.log_name}:"
-                    #      f" {log_object.step_freq}, {trend}, {percentile}, {feature_combi}")
 
     return all_diagnostics, all_models, model_id
 
@@ -103,12 +104,19 @@ def approach(settings, resilience_scenario):
     for setting in settings:
         # Extract settings
         log_path, window, percentiles, trends, data_split, exp_smoothing, only_base_feature = setting
+        print(setting)
         # Calculated time series for all features in the resilience scenario
         data_object = calculate_time_series(log_path, window, resilience_scenario)
         data_object.kpi = next(iter(resilience_scenario['kpi']))
 
-        all_values = [value for inner_dict in resilience_scenario.values() for value in inner_dict]
+        #all_values = [value for inner_dict in resilience_scenario.values() for value in inner_dict]
+        all_values = [value for value in data_object.metrics_df.columns if
+                      any(value.startswith(prefix) for prefix in data_object.get_features_from_resilience_scenario())]
         data_object.metrics_df = data_object.metrics_df[all_values]
+
+        resilience_scenario['f_disr'] = [value for value in all_values if not value.startswith('lead_time')]
+        data_object.resilience_scenario = resilience_scenario
+
 
         # Clean-up data
         data_clean = util.data_clean_up(data_object.metrics_df)
