@@ -1,14 +1,6 @@
 # This script calculates values for Table 1: Properties of the considered rea-live event logs
 
-# Optimal
-SETUP = {'1': [0.01, 'SM', 'c'],
-                 '2': [0.01, 'SM', 'ct'],
-                 '3': [0.2, 'SM', 'ct'],
-                 '4': [0.01, 'SM', 'c'],
-                 '5': [0.01, 'SM', 'ct']}
-
 from pm4py.objects.log.obj import EventLog, Trace, EventStream
-
 import sys
 import pm4py
 import numpy as np
@@ -17,109 +9,118 @@ from pm4py.algo.filtering.log.attributes import attributes_filter
 from packages import utilities as util, configurations as config
 from pm4py.statistics.traces.generic.log import case_statistics
 import matplotlib.pyplot as plt
-def create_latex_table(df, caption, label):
-    df['Log ID'] = df['Log ID'].str.split('.').str[0]
-    df['Log ID'] = df['Log ID'].str.replace('_', ' ')
+from pathlib import Path
+from main import define_resilience_scenario
 
-    df['Period (wks)'] = df['Period (wks)'].round().astype(int)
-    df['Lead time avg'] = df['Lead time avg'].round().astype(int)
-    df['Lead time std'] = df['Lead time std'].round().astype(int)
+def select_designed_setting_per_log(path_to_results):
+    df = pd.read_csv(path_to_results)
+    # Replace the column names as needed
+    columns_to_select = ['window', 'wucd', 'trend']
 
-    df['Lead time avg / std'] = df['Lead time avg'].astype(str) + '/' + df['Lead time std'].astype(str)
-    df = df.drop(['Lead time avg', 'Lead time std'], axis=1)
+    # Group by 'log_name' and select unique combinations for specified columns
+    unique_combinations = df.groupby('log_name')[columns_to_select].agg(lambda x: x.unique().tolist()).reset_index()
 
-    latex_table = df.to_latex(
-        escape=False,
-        index=False,
-        column_format='cS[table-format=3.0]S[table-format=5.0]S[table-format=4.0]S[table-format=3.0]S[table-format=4.0]S[table-format=4.0]S[table-format=4.0]',
-        caption=caption,
-        label=label
-    )
+    # Create a list of lists to store the results
+    settings_adj = []
 
-    print(latex_table)
-    return None
+    # Iterate over rows and create a list for each row
+    for index, row in unique_combinations.iterrows():
+        log_name = row.tolist()[0]
+        window = row.tolist()[1][0]
+        percentile = row.tolist()[2][0]
+        trend = row.tolist()[3][0]
+        settings_adj.append([log_name, window, percentile, trend])
 
+    return settings_adj
 
-def cal_event_log_statistics(log_path, log_name):
-    # Load event log
-    initial_event_log = util.load_log(log_path, log_name)
-
-    # Calculate log period (in weeks)
-    start = min(attributes_filter.get_attribute_values(initial_event_log, "time:timestamp").keys())
-    end = max(attributes_filter.get_attribute_values(initial_event_log, "time:timestamp").keys())
-    el_duration = round((end - start).total_seconds() / (60 * 60 * 24 * 7), 1)
-
-    # Calculate number of events in the log
-    event_n = 0
-    for trace in initial_event_log:
-        event_n += len(trace)
-
-    # Calculate number of event classes
-    event_classes_n = len(pm4py.get_event_attribute_values(initial_event_log, "concept:name"))
-    # Calculate number of traces
-    trace_n = len(initial_event_log)
-
-    # Calculate number of variants
-    variants_n = len(pm4py.get_variants(initial_event_log))
-    # try:
-    #     variants_n = len(pm4py.get_variants(initial_event_log))
-    # except:
-    #     variants_n = 0
-
-    # Calculate the lead time average, standarad variation, and coifficinet of variation (in weeks)
-    case_dur = case_statistics.get_cases_description(initial_event_log)
-    case_durations = []
-    for ca_id, case_info in case_dur.items():
-        if case_info['caseDuration'] > 0:
-            case_durations.append(case_info['caseDuration'])
-
-    case_durations_weeks = [round(x / (60 * 60 * 24 * 7), 4) for x in case_durations]
-    case_durations_weeks_mean = round(np.mean(case_durations_weeks), 2)
-    case_durations_weeks_std = round(np.std(case_durations_weeks), 2)
-    case_durations_weeks_cv = round(case_durations_weeks_std / case_durations_weeks_mean, 2)
-
-    # Prepare output
-    values = [log_name, el_duration,
-              event_n,
-              event_classes_n,
-              trace_n,
-              variants_n,
-              case_durations_weeks_mean,
-              case_durations_weeks_std,
-              case_durations_weeks_cv]
-
-    columns = ['Log ID', 'Period (wks)', 'Num. of events', 'Event classes', 'Num. of traces', 'Trace variants', 'Lead time avg', 'Lead time std', 'Lead time cv']
-    results = pd.DataFrame([values], columns=columns)
-
-    return results
-
-def main(input_folder, output_folder, output_file_name):
-
-    output_log_info = pd.DataFrame()
-
-    #list_of_event_logs = util.load_event_log_names(input_folder)
-    list_of_event_logs = util.load_event_log_names_new(input_folder)
-
-    for log_path in list_of_event_logs:
-        #if log_path.name == 'CoSeLoG M1.xes':
-        print(f"WIP on {log_path}")
-        results = cal_event_log_statistics(log_path.parent, log_path.name)
-        output_log_info = pd.concat([output_log_info, results])
-        output_log_info.to_csv(f'{output_folder}/{output_file_name}.csv', index=False)
-
-    # Create a latex table
-    #output_log_info = pd.read_csv(f'{output_folder}/{output_file_name}.csv')
-    caption = "Properties of the considered real-life event logs."
-    label = "tab:data_collection"
-    create_latex_table(output_log_info, caption, label)
 
 if __name__ == "__main__":
 
     input_folder = "../../" + config.DEFAULT_INPUT_DIR
+    config.INTERIM_CALC_DIR = Path("..", "..", config.INTERIM_CALC_DIR)
     output_folder = "../results"
-    file_name = 'table_2_log_properties_municipality'
+    file_name = 'table_2_log_time_series_properties'
 
-    main(input_folder, output_folder, file_name)
+    resilience_scenario = define_resilience_scenario(None, None, None)
+
+    # Extract optimal model parameters from the Experiment 2.1
+    # Load approach results and employ optimal configurations from there
+    approach_setting = select_designed_setting_per_log('../../output/experiment_2_1/results_ir_analysis.csv')
+
+    df_all = pd.DataFrame()
+    for setting in approach_setting:
+        log_name, window, percentile, trend = setting
+
+        # Load interim data
+        path_to_log = Path(f"..\..\input\{log_name}")
+        log_object = util.try_to_load_log_object(path_to_log, window, resilience_scenario)
+
+        # Clean up the data
+        data_clean = util.data_clean_up(log_object.metrics_df)
+
+        # Apply WUCP
+        data = util.remove_workup_and_cool_down_phases(data_clean, q_level=percentile)
+
+        # Extract only features that are relevant for the scenario
+        scenario_features = [value for inner_set in resilience_scenario.values() for value in inner_set]
+        data = data[scenario_features]
+
+        # For each feature, calculate mean, std, and cv
+        means = data.mean()
+        means.name = 'Avg'
+        std_devs = data.std()
+        std_devs.name = 'Std'
+        coeff_of_variations = (std_devs / means)  # multiplying by 100 to get percentage
+        coeff_of_variations.name = 'CV'
+        df = pd.concat([means, std_devs, coeff_of_variations], axis=1)
+        df = df.stack().reset_index()
+        df['log_name'] = log_name.split('.')[0].replace('_','_M').split('_')[1]
+
+        df.columns = ['Feature', 'Measure', 'Value', 'Log_name']
+        df_all = pd.concat([df_all, df])
+
+    # Rename values
+
+    replacement_dict = {'arr_r': 'Case arrival',
+                        'act_c': 'Active cases',
+                        'act_r_unique': 'Avl. resources',
+                        'lead_time_03': 'Lead time'}
+    df_all['Feature'] = df_all['Feature'].replace(replacement_dict)
+
+    # Transform the flat file to a paper format
+    df_all = df_all.pivot_table(columns=['Feature', 'Measure'], index=['Log_name'], values=['Value'])
+    df_all.columns = df_all.columns.droplevel(level=0)
+
+    # TODO: reorder columns
+    new_order = [
+        ('Case arrival', 'Avg'),
+        ('Case arrival', 'Std'),
+        ('Case arrival', 'CV'),
+        ('Active cases', 'Avg'),
+        ('Active cases', 'Std'),
+        ('Active cases', 'CV'),
+        ('Avl. resources', 'Avg'),
+        ('Avl. resources', 'Std'),
+        ('Avl. resources', 'CV'),
+        ('Lead time', 'Avg'),
+        ('Lead time', 'Std'),
+        ('Lead time', 'CV')]
+    df_all = df_all[new_order]
+
+    # Transform CV values from float to %
+    df_all.loc[:, df_all.columns.get_level_values('Measure') == 'CV'] = df_all.loc[:, df_all.columns.get_level_values('Measure') == 'CV'].apply(
+        lambda x: x.map('{:.0%}'.format))
+
+    # Transform Avg and Std values to integers
+    avg_columns = df_all.columns.get_level_values('Measure').isin(['Avg'])
+    df_all.loc[:, avg_columns] = df_all.loc[:, avg_columns].round(1)
+
+    std_columns = df_all.columns.get_level_values('Measure').isin(['Std'])
+    df_all.loc[:, std_columns] = df_all.loc[:, std_columns].round(1)
+
+    # Save dataframe to latex format
+    output_file = Path("..", "results", "table_3_time_series_statistics.tex")
+    df_all.to_latex(output_file, index=True)
 
     # Close the program
     sys.exit()
