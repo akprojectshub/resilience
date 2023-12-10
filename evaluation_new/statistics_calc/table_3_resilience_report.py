@@ -95,14 +95,14 @@ def raw_data_formatting(input_file, output_file):
 
     # Rescale semi-month to weeks by multiplying all values by 2
     # This step is only relevant if the results are calculated in semi-months (for paper Table 3 only)
-    sorted_pivot_df = sorted_pivot_df * 2
+    #sorted_pivot_df = sorted_pivot_df * 2
 
     # Set value format
     sorted_pivot_df.loc['time_to_impact'] = sorted_pivot_df.loc['time_to_impact'].astype(int).map("{:.0f}".format)
     sorted_pivot_df.loc['recovery_time'] = sorted_pivot_df.loc['recovery_time'].astype(int).map("{:.0f}".format)
 
     # Rename index
-    index_mapping = {'time_to_impact': 'Time-to-impact (wks)', 'recovery_time': 'Recovery time (wks)', 'maximum_impact': 'Max. deviation (wks)', 'cum_loss': 'Cum.\ perf.\ los'}
+    index_mapping = {'time_to_impact': 'Time-to-impact', 'recovery_time': 'Recovery time', 'maximum_impact': 'Max. deviation', 'cum_loss': 'Cum. perf. loss'}
     sorted_pivot_df = sorted_pivot_df.rename(index=index_mapping)
 
     # Reset index and save the latex table
@@ -114,7 +114,7 @@ def raw_data_formatting(input_file, output_file):
 
 if __name__ == "__main__":
     # Input and output folders
-    input_file = Path("..", "..", "output", "results_ir_analysis.csv")
+    input_file = Path("..", "..", "output", "experiment_2_1", "results_ir_analysis.csv")
     output_file = Path("..", "results", "table_3_resilience_report_lt03_SM_tol_0.10.tex")
 
     # Ensure output folder exists
