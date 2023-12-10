@@ -61,7 +61,7 @@ DEFAULT_INPUT_DIR = os.path.join("input")
 DEFAULT_OUTPUT_DIR = os.path.join("output")
 # default directory for interim calculation
 #INTERIM_CALC_DIR = os.path.join("interim", "opt")
-INTERIM_CALC_DIR = os.path.join("interim", "5_logs_filter")
+INTERIM_CALC_DIR = os.path.join("interim")
 
 ###################################################################
 # DEFAULT ABBREVIATIONS FOR FEATURES
