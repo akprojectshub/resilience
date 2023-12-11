@@ -65,7 +65,7 @@ def calculate_time_series(log_path, window, resilience_scenario):
 def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, trends, model_id, data_split, only_base_feature):
     all_diagnostics = pd.DataFrame()
     all_models = []
-
+    resilience_scenario = log_object.resilience_scenario
     for percentile in percentiles:
         data = util.remove_workup_and_cool_down_phases(log_object, data_clean, q_level=percentile)
         # Simple one-time split:
@@ -109,13 +109,20 @@ def approach(settings, resilience_scenario):
         data_object = calculate_time_series(log_path, window, resilience_scenario)
         data_object.kpi = next(iter(resilience_scenario['kpi']))
 
-        #all_values = [value for inner_dict in resilience_scenario.values() for value in inner_dict]
+        # Adjust resilience scenario
         all_values = [value for value in data_object.metrics_df.columns if
                       any(value.startswith(prefix) for prefix in data_object.get_features_from_resilience_scenario())]
-        data_object.metrics_df = data_object.metrics_df[all_values]
+        import copy
+        resilience_scenario_copy = copy.deepcopy(resilience_scenario)
+        resilience_scenario_copy['f_disr'] = [value for value in all_values if not value.startswith('lead_time')]
+        data_object.resilience_scenario = resilience_scenario_copy
 
-        resilience_scenario['f_disr'] = [value for value in all_values if not value.startswith('lead_time')]
-        data_object.resilience_scenario = resilience_scenario
+
+
+
+        #all_values = [value for inner_dict in resilience_scenario.values() for value in inner_dict]
+        data_object.metrics_df = data_object.metrics_df[all_values]
+        print(all_values)
 
 
         # Clean-up data
