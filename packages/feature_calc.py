@@ -303,10 +303,12 @@ class EventLogClass:
 
         outcome = pd.DataFrame(dictionary)
         outcome = outcome.fillna(0)
-        outcome_pd_sort = outcome.loc[outcome.transpose().sum().sort_values(ascending=False).index]
-        result = outcome_pd_sort[:3]
-        #first_three_rows = outcome_pd_sort.head(3)
-        #sum_of_remaining_rows = outcome_pd_sort.iloc[3:].sum().rename('other')
-        #result_dataframe = pd.concat([first_three_rows, sum_of_remaining_rows.to_frame().T])
 
-        return result
+        # Select the three most frequent case types given the case-level attribute "parts"
+        log_id = self.log_name.split('.')[0].split('_')[1]
+        relevant_case_types = config.CASE_TYPES[log_id]
+        results = outcome.loc[relevant_case_types]
+
+        return results
+
+

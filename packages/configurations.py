@@ -91,3 +91,20 @@ DEFAULT_RESOURCE_ATTRS = ['org:resource', 'org:group', 'org:role']
 DEFAULT_EVENT_ATTR = 'concept:name'
 DEFAULT_CASE_ATTR = 'concept:name'
 DEFAULT_TIMESTAMP_ATTR = 'time:timestamp'
+
+
+###################################################################
+# EXPERIMENT 2.2: THREE MOST FREQUENT CASE TYPES PER LOG
+###################################################################
+case_type_A = 'Bouw'
+case_type_B = 'Kap'
+case_type_C = 'Milieu (vergunning)'
+case_type_D = 'Bouw,Handelen in strijd met regels RO'
+case_type_E = 'Handelen in strijd met regels RO'
+
+CASE_TYPES = {
+    '1': [case_type_A, case_type_B, case_type_C],
+    '2': [case_type_A, case_type_B, case_type_C],
+    '3': [case_type_A, case_type_B, case_type_D],
+    '4': [case_type_A, case_type_B, case_type_E],
+    '5': [case_type_A, case_type_D, case_type_B]}
