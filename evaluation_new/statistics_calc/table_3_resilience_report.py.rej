@@ -1,0 +1,11 @@
+diff a/evaluation_new/statistics_calc/table_3_resilience_report.py b/evaluation_new/statistics_calc/table_3_resilience_report.py	(rejected hunks)
+@@ -115,7 +115,8 @@
+ if __name__ == "__main__":
+     # Input and output folders
+     input_file = Path("..", "..", "output", "experiment_2_1", "results_ir_analysis.csv")
+-    output_file = Path("..", "results", "table_3_resilience_report_lt03_SM_tol_0.10.tex")
++    #output_file = Path("..", "results", "table_3_resilience_report_lt03_SM_tol_0.10.tex")
++    output_file = Path("..", "results", "experiment_2_2_W.tex")
+ 
+     # Ensure output folder exists
+     output_file.parent.mkdir(parents=True, exist_ok=True)

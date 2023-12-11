@@ -114,7 +114,8 @@ def raw_data_formatting(input_file, output_file):
 
 if __name__ == "__main__":
     # Input and output folders
-    input_file = Path("..", "..", "output", "experiment_2_1", "results_ir_analysis.csv")
+    #input_file = Path("..", "..", "output", "experiment_2_1", "results_ir_analysis.csv")
+    input_file = Path("..", "..", "output", "experiment_2_2", "results_ir_analysis.csv")
     #output_file = Path("..", "results", "table_3_resilience_report_lt03_SM_tol_0.10.tex")
     output_file = Path("..", "results", "experiment_2_2_W.tex")
 
