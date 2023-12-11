@@ -94,7 +94,19 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
     return all_diagnostics, all_models, model_id
 
 
+def select_relevant_process_features(experiment, data_object, resilience_scenario):
 
+    if experiment == 2:
+        all_values = [value for value in data_object.metrics_df.columns if
+                      any(value.startswith(prefix) for prefix in data_object.get_features_from_resilience_scenario())]
+        import copy
+        resilience_scenario_copy = copy.deepcopy(resilience_scenario)
+        resilience_scenario_copy['f_disr'] = [value for value in all_values if not value.startswith('lead_time')]
+        data_object.resilience_scenario = resilience_scenario_copy
+    else:
+        all_values = [value for inner_dict in resilience_scenario.values() for value in inner_dict]
+
+    return all_values, data_object
 
 def approach(settings, resilience_scenario):
     all_diagnostics = pd.DataFrame()
@@ -104,26 +116,14 @@ def approach(settings, resilience_scenario):
     for setting in settings:
         # Extract settings
         log_path, window, percentiles, trends, data_split, exp_smoothing, only_base_feature = setting
-        print(setting)
+
         # Calculated time series for all features in the resilience scenario
         data_object = calculate_time_series(log_path, window, resilience_scenario)
         data_object.kpi = next(iter(resilience_scenario['kpi']))
 
         # Adjust resilience scenario
-        all_values = [value for value in data_object.metrics_df.columns if
-                      any(value.startswith(prefix) for prefix in data_object.get_features_from_resilience_scenario())]
-        import copy
-        resilience_scenario_copy = copy.deepcopy(resilience_scenario)
-        resilience_scenario_copy['f_disr'] = [value for value in all_values if not value.startswith('lead_time')]
-        data_object.resilience_scenario = resilience_scenario_copy
-
-
-
-
-        #all_values = [value for inner_dict in resilience_scenario.values() for value in inner_dict]
+        all_values, data_object = select_relevant_process_features(config.EXPERIMENT, data_object, resilience_scenario)
         data_object.metrics_df = data_object.metrics_df[all_values]
-        print(all_values)
-
 
         # Clean-up data
         data_clean = util.data_clean_up(data_object.metrics_df)
