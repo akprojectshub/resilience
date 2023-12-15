@@ -169,8 +169,8 @@ def calc_trace_frequency_and_avg_lead_time_per_case_time(output_file_stat):
 if __name__ == "__main__":
     # Input and output folders
     input_file = Path("..", "..", "output", "results_ir_analysis.csv")
-    output_file = Path("..", "results", "experiment_2_2_SM.tex")
-    output_file_stat = Path("..", "results", "experiment_2_2_SM_stat.tex")
+    output_file = Path("..", "results", "experiment_2_2.tex")
+    output_file_stat = Path("..", "results", "experiment_2_2_stat.tex")
 
     # Ensure output folder exists
     output_file.parent.mkdir(parents=True, exist_ok=True)

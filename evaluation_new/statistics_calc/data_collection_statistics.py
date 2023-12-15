@@ -14,9 +14,14 @@ def create_latex_table(df, caption, label):
     df['Log ID'] = df['Log ID'].str.split('.').str[0]
     df['Log ID'] = df['Log ID'].str.replace('_', ' ')
 
+    #df['LT / Period'] = round(df['Lead time avg'] / df['Period (wks)'] * 100, 0).astype(int)
+    #df['Lead time CV'] = round(df['Lead time std'] / df['Lead time avg'] * 100, 0).astype(int)
+
+
     df['Period (wks)'] = df['Period (wks)'].round().astype(int)
     df['Lead time avg'] = df['Lead time avg'].round().astype(int)
     df['Lead time std'] = df['Lead time std'].round().astype(int)
+
 
     df['Lead time avg / std'] = df['Lead time avg'].astype(str) + '/' + df['Lead time std'].astype(str)
     df = df.drop(['Lead time avg', 'Lead time std'], axis=1)
@@ -30,6 +35,11 @@ def create_latex_table(df, caption, label):
     )
 
     print(latex_table)
+
+    condition = df['Period (wks)'] > 150
+    subset_df = df[condition]
+
+
     return None
 
 
@@ -107,9 +117,9 @@ def main(input_folder, output_folder, output_file_name):
 
 if __name__ == "__main__":
 
-    input_folder = "../../" + config.DEFAULT_INPUT_DIR
+    input_folder = "../../" + config.DEFAULT_INPUT_DIR + "/archive/5_logs_filter"
     output_folder = "../results"
-    file_name = 'table_1_log_properties'
+    file_name = 'table_1_log_properties_all'
     #file_name = 'table_2_log_properties_municipality'
 
     #output_log_info = pd.read_csv(f'{output_folder}/{file_name}.csv')

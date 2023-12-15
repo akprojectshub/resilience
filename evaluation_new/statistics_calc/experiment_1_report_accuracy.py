@@ -14,12 +14,15 @@ def format_and_save_dataframe(df):
     numeric_columns = df.select_dtypes(include=['number']).columns
     df[numeric_columns] *= 100
 
-    df = df.groupby(["Log_name", "Measures"]).mean()
+    #df = df.groupby(["Log_name", "Measures"]).mean()
+    df = df.groupby(["Measures", "Log_name"]).mean()
+
 
     df.reset_index(inplace=True)
 
     # Sort the DataFrame
-    df = df.sort_values(["Log_name", "Measures"], ascending=[True, False])
+    #df = df.sort_values(["Log_name", "Measures"], ascending=[True, False])
+    df = df.sort_values(["Measures", "Log_name"], ascending=[False, True])
 
 
     # Calculate average values and standard deviations
@@ -37,6 +40,7 @@ def format_and_save_dataframe(df):
     # Round numeric columns
     df = df.round(0)
     # Convert non-NaN values to integers
+    numeric_columns = df.select_dtypes(include=['number']).columns
     df[numeric_columns] = df[numeric_columns].apply(lambda x: pd.to_numeric(x, errors='coerce')).astype('Int64')
 
     # Export DataFrame as LaTeX table
@@ -79,7 +83,7 @@ def process_csv(input_file, output_file):
 
 if __name__ == "__main__":
     # Input and output folders
-    input_file = Path("..", "..", "output", "results_forecast_accuracy.csv")
+    input_file = Path("..", "..", "output", "experiment_1", "results_forecast_accuracy.csv")
 
     output_file = Path("..", "results", "table_2_forecast_accuracy.tex")
 
