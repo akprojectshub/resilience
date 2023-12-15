@@ -12,6 +12,7 @@ from packages import forecast_evaluation as forecast
 from packages.axillary_classes import ConfigurationNames, ResilienceScenarioSets, Diagnostics
 from packages.impulse_response_analysis import resilience_analysis_standard
 from packages.feature_calc import EventLogClass
+import copy
 
 from packages.utilities import creat_settings
 
@@ -94,12 +95,11 @@ def fit_VAR_models(log_object, data_clean, resilience_scenario, percentiles, tre
     return all_diagnostics, all_models, model_id
 
 
-def select_relevant_process_features(experiment, data_object, resilience_scenario):
+def select_relevant_process_features(data_object, resilience_scenario):
 
-    if experiment == 2:
+    if config.active_case_types in resilience_scenario['f_disr']:
         all_values = [value for value in data_object.metrics_df.columns if
                       any(value.startswith(prefix) for prefix in data_object.get_features_from_resilience_scenario())]
-        import copy
         resilience_scenario_copy = copy.deepcopy(resilience_scenario)
         resilience_scenario_copy['f_disr'] = [value for value in all_values if not value.startswith('lead_time')]
         data_object.resilience_scenario = resilience_scenario_copy
@@ -122,7 +122,7 @@ def approach(settings, resilience_scenario):
         data_object.kpi = next(iter(resilience_scenario['kpi']))
 
         # Adjust resilience scenario
-        all_values, data_object = select_relevant_process_features(config.EXPERIMENT, data_object, resilience_scenario)
+        all_values, data_object = select_relevant_process_features(data_object, resilience_scenario)
         data_object.metrics_df = data_object.metrics_df[all_values]
 
         # Clean-up data

@@ -1,13 +1,6 @@
 # This file contains all model (hyper)parameters and configuration
 import os
 
-###################################################################
-# EXECUTION SETTINGS
-###################################################################
-# 0 - employs default approach settings specified in this file
-# 1 - employs settings from the first experiment
-# 2 - employs settings from the second experiment
-EXPERIMENT = 0
 
 ###################################################################
 # RESILIENCE SCENARIO
@@ -61,9 +54,8 @@ DEFAULT_INPUT_DIR = os.path.join("input")
 # default output folder for any approach execution
 DEFAULT_OUTPUT_DIR = os.path.join("output")
 # default directory for interim calculation
-#INTERIM_CALC_DIR = os.path.join("interim", "opt")
-#INTERIM_CALC_DIR = os.path.join("interim")
-INTERIM_CALC_DIR = os.path.join("interim", "experiment_2_2")
+#INTERIM_CALC_DIR = os.path.join("interim", "experiment_2_2")
+INTERIM_CALC_DIR = os.path.join("interim", "experiment_2_1")
 
 ###################################################################
 # DEFAULT ABBREVIATIONS FOR FEATURES
@@ -79,8 +71,8 @@ time = 'time'
 # DEFAULT RESILIENCE SCENARIO
 ###################################################################
 f_performance = {lead_time}
-#f_disruption = {active_cases, arrival_rate, active_resources}
-f_disruption = {active_case_types}
+f_disruption = {active_cases, arrival_rate, active_resources}
+#f_disruption = {active_case_types}
 f_additional = {}
 
 ###################################################################
