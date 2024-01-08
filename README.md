@@ -6,7 +6,7 @@ written by <a href="mailto:alexander.kraus@uni-mannheim.de">Alexander Kraus</a><
 ## About Repository
 This repository contains the prototype of the approach and details on the data collection, experiment configurations, 
 and raw results presented in (paper under review)
-*Alexander Kraus, Jana-Rebecca Rehse, Han van der Aa (2022). 'Assessing Business Process Resilience through Data-driven Quantification of Disruption Impact.'<br>*
+*Alexander Kraus, Jana-Rebecca Rehse, Han van der Aa (2023). 'Assessing Business Process Resilience through Data-driven Quantification of Disruption Impact.'<br>*
 
 
 ## About Research
@@ -33,7 +33,7 @@ cases, our approach quantifies the disruption’s impact on process performance 
 
 which jointly characterize the duration and severity of the disruption’s impact.
 
-![image description](/figures/fig_process_resilience_repo.svg)
+![image description](/fig_process_resilience_repo.svg)
 
 ## Setup and Usage
 
@@ -57,19 +57,22 @@ The next steps describe how to apply the approach:
 3. Run the project using <code>python main.py</code>
 
 ## Evaluation
-We evaluated our approach based on the five real-life event logs from the BPI Challenge 2015, each capturing a permit 
-application process at a Dutch municipality. The nature of these logs makes them highly suitable for our work because 
-they allow us to assess and compare the resilience of the same process across different municipalities,
-accounting for differences in its execution and implementation.
+We evaluated our approach based on real-life event logs, in which we assessed 
+the validity of the approach through the analysis of forecast accuracy of the obtained statistical model (Experiment 1)
+and the capabilities of our data-driven approach to measuring business
+process resilience (Experiment 2.1 and 2.2).
+
+The reported evaluation results are stored in the folder 'evaluation'.
+
+## Reproducibility
+
+WIP:
 
 To obtain our evaluation results:
 1. Unpack the zipped event logs in the folder 'input/'
 2. Set the parameter 'EXPERIMENT' in the file 'packages/configurations.py' to 1 or 2
 3. Run the project using <code>python main.py</code>
 
-The evaluation results are stored in the folder 'evaluation/results'.
-
-## Reproducibility
 To reproduce the experiment results reported in the paper:
 1. extract event logs stored in the zip-file 'evaluation_logs.zip' into the folder DEFAULT_INPUT_DIR
 2. execute <code>table_1_log_properties.py</code> from 'evaluation/statistics' to obtain Table 1 with log properties
@@ -81,6 +84,7 @@ of the second experiment in Table 3 (four resilience measures)
 6. execute <code>tpython table_3_experiment_2.py</code> from 'evaluation/statistics' to obtain statistics from Table 3
 
 ## Repository Structure
+WIP
 ```
 ├── evaluation
 │   ├── experiment_setups
