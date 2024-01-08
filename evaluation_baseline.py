@@ -295,7 +295,7 @@ def select_designed_setting_per_log(path_to_results, resilience_scenario):
     # Group by 'log_name' and select unique combinations for specified columns
     unique_combinations = df.groupby('log_name')[columns_to_select].agg(lambda x: x.unique().tolist()).reset_index()
 
-    # Create a list of lists to store the results
+    # Create a list of lists to store the results_2_2
     settings_adj = []
 
     # Iterate over rows and create a list for each row
@@ -320,7 +320,7 @@ def main(path_to_log, f_perf=None, f_disr=None, f_add=None):
     log_paths = paths_to_logs(path_to_log)
     # create approach arguments
     # settings = creat_settings(log_paths, configurations, resilience_scenario)
-    # Load approach results and employ optimal configurations from there
+    # Load approach results_2_2 and employ optimal configurations from there
     settings = select_designed_setting_per_log('output/results_forecast_accuracy.csv', resilience_scenario)
 
     for setting in settings:
@@ -329,7 +329,7 @@ def main(path_to_log, f_perf=None, f_disr=None, f_add=None):
 
     save_results(all_forecast_accuracy, 'results_forecast_accuracy_baseline_AR')
 
-    # Combine baseline and approach results
+    # Combine baseline and approach results_2_2
     combined_df = combine_approach_and_baseline_results('output/results_forecast_accuracy.csv', all_forecast_accuracy)
 
     # plot

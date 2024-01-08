@@ -203,7 +203,7 @@ def accuracy_comparison(irf_calculated, irf_actual, all_diagnostics, all_models,
     detected = irf_calculated[eval_columns].copy(deep=True)
     detected.loc[:, 'id'] = detected[Disruption.disruption_moment.value].astype(str) + '+' + detected[Disruption.feature.value]
 
-    # merge results with calculated
+    # merge results_2_2 with calculated
     results = pd.merge(results, detected, how='left', on='id')
 
 
@@ -218,7 +218,7 @@ def accuracy_comparison(irf_calculated, irf_actual, all_diagnostics, all_models,
                      IRAfields.cum_loss.value]
     actual = actual[eval_columns]
 
-    # Merge results with actual
+    # Merge results_2_2 with actual
     suffix = (SuffixEvaluation.detected.value, SuffixEvaluation.actual.value)
     results = pd.merge(results, actual, how='left', on='id', suffixes=suffix)
 

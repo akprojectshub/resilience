@@ -160,8 +160,8 @@ def approach(settings, resilience_scenario):
     #     # Default Data-based Impulse-Response Analysis
     #     ir_predicted = resilience_analysis_disruption(resilience_scenario, all_diagnostics, all_models)
     #     ir_actual = get_actual_response(resilience_scenario, all_diagnostics, all_models)
-    #     evaluation = accuracy_comparison(ir_predicted, ir_actual, all_diagnostics, all_models, resilience_scenario)
-    #     evaluation_mae_df = calculate_mae(evaluation, log_path)
+    #     evaluation_old = accuracy_comparison(ir_predicted, ir_actual, all_diagnostics, all_models, resilience_scenario)
+    #     evaluation_mae_df = calculate_mae(evaluation_old, log_path)
     # else:
     #     irf_results = pd.DataFrame()
     #     evaluation_mae_df = pd.DataFrame()

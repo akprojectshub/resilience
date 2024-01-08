@@ -165,7 +165,7 @@ def accuracy_analysis(all_diagnostics, all_models,  max_forecast_period: int = 1
         # Calculate forecast accuracy
         forecast_accuracy = calc_forecast_accuracy(var_model, train_set, test_set, max_forecast_period, model_diagnostics)
 
-        # Extend results with model info
+        # Extend results_2_2 with model info
         forecast_accuracy = extend_results_with_model_info(forecast_accuracy, model_diagnostics)
 
         # Append to the overall dataframe
