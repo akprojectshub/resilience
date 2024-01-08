@@ -64,7 +64,7 @@ def process_csv(input_file, output_file):
     #sub_df = df[data_split & exp_smoothing & only_base_feature].drop(columns=["data_split", "exp_smoothing", "only_base_feature"])
     sub_df = df[exp_smoothing & only_base_feature].drop(columns=["exp_smoothing", "only_base_feature", "data_split"])
 
-    # Select evaluation measures
+    # Select evaluation_old measures
     measures = ['MPE', 'MAPE']
     condition_measures = df["Measures"].isin(measures)
     sub_df = sub_df[condition_measures]

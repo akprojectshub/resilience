@@ -5,7 +5,7 @@ import pandas as pd
 import sys
 from packages import configurations as config
 from packages import utilities as util
-import evaluation.experiment_setups.experiment_1_setup as EXP_1
+import evaluation_old.experiment_setups.experiment_1_setup as EXP_1
 
 if __name__ == "__main__":
     config.DEFAULT_INPUT_DIR = "../../" + config.DEFAULT_INPUT_DIR
