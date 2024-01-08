@@ -35,9 +35,6 @@ if __name__ == "__main__":
     #config.INTERIM_CALC_DIR = Path("../..", "..", config.INTERIM_CALC_DIR)
     config.INTERIM_CALC_DIR = Path("..", "..", "..", config.INTERIM_CALC_DIR)
 
-
-    file_name = 'experiment_2_1_time_series_properties'
-
     resilience_scenario = define_resilience_scenario(None, None, None)
 
     # Extract optimal model parameters from the Experiment 2.1

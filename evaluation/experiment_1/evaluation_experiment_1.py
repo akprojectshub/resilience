@@ -1,8 +1,8 @@
 import pandas as pd
 from itertools import product
-from packages import utilities as util
+from packages import utilities as util, configurations as config
 import sys
-from main import main, save_results, add_approach_config_parameters
+from main import main, add_approach_config_parameters
 from multiprocessing import Pool, cpu_count
 
 
@@ -17,6 +17,10 @@ def worker(args):
 
 
 if __name__ == "__main__":
+
+    config.DEFAULT_INPUT_DIR = Path()
+
+
     # Timing: start
     timing = util.ExecutionTiming()
 
@@ -30,7 +34,8 @@ if __name__ == "__main__":
     args_list = [(path_to_log, f_kpi, f_disr, f_add, eval_config) for eval_config in eval_configs]
 
     # Use multiprocessing Pool to parallelize execution
-    num_cpus = cpu_count() - 2
+    # num_cpus = cpu_count() - 2
+    num_cpus = 1
     with Pool(processes=num_cpus) as pool:
         results = pool.map(worker, args_list)
 
