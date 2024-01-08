@@ -103,7 +103,7 @@ def calc_trace_frequency_and_avg_lead_time_per_case_time(output_file_stat):
 
     all_results = pd.DataFrame()
     # load event log
-    log_paths = load_event_log_names_new(Path("..", "..", config.DEFAULT_INPUT_DIR))
+    log_paths = load_event_log_names_new(Path("..", "input_logs"))
     for log_path in log_paths:
         # Load event log
         event_log = load_log_new(log_path)
@@ -168,15 +168,15 @@ def calc_trace_frequency_and_avg_lead_time_per_case_time(output_file_stat):
 
 if __name__ == "__main__":
     # Input and output folders
-    input_file = Path("..", "..", "output", "results_ir_analysis.csv")
-    output_file = Path("..", "results", "experiment_2_2.tex")
-    output_file_stat = Path("..", "results", "experiment_2_2_stat.tex")
+    input_file = Path("raw", "results_ir_analysis.csv")
+    output_file = Path("experiment_2_2.tex")
+    output_file_stat = Path("experiment_2_2_stat.tex")
 
     # Ensure output folder exists
     output_file.parent.mkdir(parents=True, exist_ok=True)
 
     # Calculate statistic per log and case type
-    #calc_trace_frequency_and_avg_lead_time_per_case_time(output_file_stat)
+    calc_trace_frequency_and_avg_lead_time_per_case_time(output_file_stat)
 
     # Process CSV
     raw_data_formatting(input_file, output_file)

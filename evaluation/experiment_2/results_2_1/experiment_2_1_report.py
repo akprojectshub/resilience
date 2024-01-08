@@ -94,7 +94,7 @@ def raw_data_formatting(input_file, output_file):
     sorted_pivot_df = sorted_pivot_df[new_order]
 
     # Rescale semi-month to weeks by multiplying all values by 2
-    # This step is only relevant if the results are calculated in semi-months (for paper Table 3 only)
+    # This step is only relevant if the results_2_2 are calculated in semi-months (for paper Table 3 only)
     #sorted_pivot_df = sorted_pivot_df * 2
 
     # Set value format
@@ -114,10 +114,8 @@ def raw_data_formatting(input_file, output_file):
 
 if __name__ == "__main__":
     # Input and output folders
-    #input_file = Path("..", "..", "output", "experiment_2_1", "results_ir_analysis.csv")
-    input_file = Path("..", "..", "output", "experiment_2_2", "results_ir_analysis.csv")
-    #output_file = Path("..", "results", "table_3_resilience_report_lt03_SM_tol_0.10.tex")
-    output_file = Path("..", "results", "experiment_2_2_W.tex")
+    input_file = Path("raw", "results_ir_analysis.csv")
+    output_file = Path("experiment_2_1.tex")
 
     # Ensure output folder exists
     output_file.parent.mkdir(parents=True, exist_ok=True)

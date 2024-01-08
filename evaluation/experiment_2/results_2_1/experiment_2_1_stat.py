@@ -1,14 +1,8 @@
-# This script calculates values for Table 1: Properties of the considered rea-live event logs
+# This script calculates "Statistics of the time series per each process feature from the default resilience scenario on a semi-monthly windowing"
 
-from pm4py.objects.log.obj import EventLog, Trace, EventStream
 import sys
-import pm4py
-import numpy as np
 import pandas as pd
-from pm4py.algo.filtering.log.attributes import attributes_filter
 from packages import utilities as util, configurations as config
-from pm4py.statistics.traces.generic.log import case_statistics
-import matplotlib.pyplot as plt
 from pathlib import Path
 from main import define_resilience_scenario
 
@@ -20,7 +14,7 @@ def select_designed_setting_per_log(path_to_results):
     # Group by 'log_name' and select unique combinations for specified columns
     unique_combinations = df.groupby('log_name')[columns_to_select].agg(lambda x: x.unique().tolist()).reset_index()
 
-    # Create a list of lists to store the results
+    # Create a list of lists to store the results_2_2
     settings_adj = []
 
     # Iterate over rows and create a list for each row
@@ -36,30 +30,33 @@ def select_designed_setting_per_log(path_to_results):
 
 if __name__ == "__main__":
 
-    input_folder = "../../" + config.DEFAULT_INPUT_DIR
-    config.INTERIM_CALC_DIR = Path("..", "..", config.INTERIM_CALC_DIR)
-    output_folder = "../results"
-    file_name = 'table_2_log_time_series_properties'
+    #input_folder = "../" + config.DEFAULT_INPUT_DIR
+    input_folder = Path("..", "input_logs")
+    #config.INTERIM_CALC_DIR = Path("../..", "..", config.INTERIM_CALC_DIR)
+    config.INTERIM_CALC_DIR = Path("..", "..", "..", config.INTERIM_CALC_DIR)
+
+
+    file_name = 'experiment_2_1_time_series_properties'
 
     resilience_scenario = define_resilience_scenario(None, None, None)
 
     # Extract optimal model parameters from the Experiment 2.1
-    # Load approach results and employ optimal configurations from there
-    approach_setting = select_designed_setting_per_log('../../output/experiment_2_1/results_ir_analysis.csv')
+    # Load approach results_2_2 and employ optimal configurations from there
+    approach_setting = select_designed_setting_per_log('raw/results_ir_analysis.csv')
 
     df_all = pd.DataFrame()
     for setting in approach_setting:
         log_name, window, percentile, trend = setting
 
         # Load interim data
-        path_to_log = Path(f"..\..\input\{log_name}")
+        path_to_log = Path(f"..\input_logs\{log_name}")
         log_object = util.try_to_load_log_object(path_to_log, window, resilience_scenario)
 
         # Clean up the data
         data_clean = util.data_clean_up(log_object.metrics_df)
 
         # Apply WUCP
-        data = util.remove_workup_and_cool_down_phases(data_clean, q_level=percentile)
+        data = util.remove_workup_and_cool_down_phases(log_object, data_clean, q_level=percentile)
 
         # Extract only features that are relevant for the scenario
         scenario_features = [value for inner_set in resilience_scenario.values() for value in inner_set]
@@ -119,7 +116,7 @@ if __name__ == "__main__":
     df_all.loc[:, std_columns] = df_all.loc[:, std_columns].round(1)
 
     # Save dataframe to latex format
-    output_file = Path("..", "results", "table_3_time_series_statistics.tex")
+    output_file = Path("experiment_2_2_stat.tex")
     df_all.to_latex(output_file, index=True)
 
     # Close the program
