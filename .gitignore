@@ -4,7 +4,7 @@ env/
 __pycache__/
 input/*
 !input/.gitkeep
-!output/*
+output/*
 !output/.gitkeep
 *.pdf
 *.pkl
