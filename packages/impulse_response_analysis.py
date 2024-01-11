@@ -200,17 +200,17 @@ def resilience_analysis_standard(resilience_scenario,
     forecast_horizon_max = int(round(opt_model.nobs * forecast_horizon, 0))
     opt_irf, ir_analysis_successful = get_irf_analysis(opt_model, forecast_horizon_max)
 
-    import matplotlib.pyplot as plt
-    opt_irf.plot(plot_stderr=True)
-    plt.show()
+    #import matplotlib.pyplot as plt
+    #opt_irf.plot(plot_stderr=True)
+    #plt.show()
 
-    model_features = opt_irf.model.names
-    kpi_feature = [string for string in opt_irf.model.names if 'lead_time' in string]
+    #model_features = opt_irf.model.names
+    #kpi_feature = [string for string in opt_irf.model.names if 'lead_time' in string]
 
-    for feature in model_features:
-        if 'lead_time' not in feature:
-            opt_irf.plot(impulse=feature, response=kpi_feature[0], plot_stderr=True)
-            plt.show()
+    #for feature in model_features:
+    #    if 'lead_time' not in feature:
+    #        opt_irf.plot(impulse=feature, response=kpi_feature[0], plot_stderr=True)
+    #        plt.show()
 
 
 
