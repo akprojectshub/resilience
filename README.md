@@ -35,9 +35,7 @@ which jointly characterize the duration and severity of the disruption’s impac
 
 ![image description](/fig_process_resilience_repo.svg)
 
-## Setup and Usage
-
-### Installation instructions
+## Installation instructions
 The following steps provide instructions on how to install and run the approach (check the 'configuration.py' file in the folder 'packages':
 1. Upgrade your python version to >= 3.9 or later (the project was built and tested with python 3.9)
 2. Create a virtual environment for the project (optional)
