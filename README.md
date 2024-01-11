@@ -64,61 +64,36 @@ process resilience (Experiment 2.1 and 2.2).
 
 The reported evaluation results are stored in the folder 'evaluation'.
 
-## Reproducibility
-
-WIP:
-
-To obtain our evaluation results:
-1. Unpack the zipped event logs in the folder 'input/'
-2. Set the parameter 'EXPERIMENT' in the file 'packages/configurations.py' to 1 or 2
-3. Run the project using <code>python main.py</code>
-
-To reproduce the experiment results reported in the paper:
-1. extract event logs stored in the zip-file 'evaluation_logs.zip' into the folder DEFAULT_INPUT_DIR
-2. execute <code>table_1_log_properties.py</code> from 'evaluation/statistics' to obtain Table 1 with log properties
-3. set the parameter EXPERIMENT in 'package/configurations' to '1' and execute <code>python main.py</code> to obtain results 
-of the first experiment in Table 2 (four resilience measures)
-4. execute <code>python table_2_experiment_1.py</code> from 'evaluation/statistics' to obtain statistics from Table 2
-5. set the parameter EXPERIMENT in 'package/configurations' to '2' and execute <code>python main.py</code> to obtain results 
-of the second experiment in Table 3 (four resilience measures)
-6. execute <code>tpython table_3_experiment_2.py</code> from 'evaluation/statistics' to obtain statistics from Table 3
-
 ## Repository Structure
-WIP
 ```
-├── evaluation
-│   ├── experiment_setups
-│   │   ├── experiment_1_setup.py
-│   │   ├── experiment_2_setup.py
-│   ├── results
-│   │   │   ├── experiment_1_console.txt
-│   │   │   ├── experiment_1_resilience_raw.txt
-│   │   │   ├── experiment_1_table_2_avg_sd_cv.csv
-│   │   │   ├── experiment_2_console.txt
-│   │   │   ├── experiment_2_resilience_raw.txt
-│   │   │   ├── experiment_2_table_3_avg_sd_cv.csv
-│   │   │   ├── table_1_log_properties.csv
-│   ├── statistics_calc
-│   │   │   ├── table_1_log_properties.py
-│   │   │   ├── table_2_experiment_1.py
-│   │   │   ├── table_3_experiment_2.py
-├── figures
-│   ├── figures.zip
-│   ├── fig_process_resilience_repo.svg
-├── input
-│   ├── evaluation_logs.zip
-├── interim
-├── output
-├── packages
-│   ├── configuration.py
-│   ├── diagnostics.py
-│   ├── process_features.py
-│   ├── utilities.py
-│   ├── visualization.py
-├── .gitignore
-├── main.py
-├── README.md
-└── requirements.txt
+evaluation
+   |-- .gitkeep
+   |-- experiment_1
+   |-- experiment_2
+input
+   |-- .gitkeep
+interim
+   |-- .gitkeep
+   |-- calc_interim_data.py
+output
+   |-- .gitkeep
+packages
+   |-- axillary_classes.py
+   |-- configurations.py
+   |-- diagnostics.py
+   |-- feature_calc.py
+   |-- forecast_evaluation.py
+   |-- impulse_response_analysis.py
+   |-- impulse_response_evaluation.py
+   |-- process_features.py
+   |-- utilities.py
+   |-- visualization.py
+fig_process_resilience_repo.svg
+requirements.txt
+.gitignore
+README.md
+evaluate_experiment_1.py
+main.py
 ```
 
 ## References
