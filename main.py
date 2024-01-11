@@ -3,7 +3,6 @@
 import sys
 import pandas as pd
 from statsmodels.tsa.api import VAR
-from itertools import product
 from packages import utilities as util
 from packages import configurations as config
 from packages.diagnostics import model_diagnostics
@@ -146,7 +145,6 @@ def approach(settings, resilience_scenario):
         all_diagnostics = optimal_model_selection(all_diagnostics)
         # Forecast accuracy
         forecast_accuracy = forecast.accuracy_analysis(all_diagnostics, all_models)
-        # TODO: pass the optimal model indicator to the irf_results df
         # Default Impulse-Response Analysis
         irf_results = resilience_analysis_standard(resilience_scenario, all_diagnostics, all_models)
     else:
@@ -166,7 +164,6 @@ def approach(settings, resilience_scenario):
     #     irf_results = pd.DataFrame()
     #     evaluation_mae_df = pd.DataFrame()
     #     forecast_accuracy = pd.DataFrame()
-    # Todo: maybe it makes sense to integrate the output into one file?
 
     return all_diagnostics, forecast_accuracy, irf_results
 
