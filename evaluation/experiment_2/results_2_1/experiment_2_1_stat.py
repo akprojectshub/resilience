@@ -31,7 +31,7 @@ def select_designed_setting_per_log(path_to_results):
 if __name__ == "__main__":
 
     #input_folder = "../" + config.DEFAULT_INPUT_DIR
-    input_folder = Path("..", "input_logs")
+    input_folder = Path("..", "data_collection")
     #config.INTERIM_CALC_DIR = Path("../..", "..", config.INTERIM_CALC_DIR)
     config.INTERIM_CALC_DIR = Path("..", "..", "..", config.INTERIM_CALC_DIR)
 
@@ -46,7 +46,7 @@ if __name__ == "__main__":
         log_name, window, percentile, trend = setting
 
         # Load interim data
-        path_to_log = Path(f"..\input_logs\{log_name}")
+        path_to_log = Path(f"../data_collection\{log_name}")
         log_object = util.try_to_load_log_object(path_to_log, window, resilience_scenario)
 
         # Clean up the data
