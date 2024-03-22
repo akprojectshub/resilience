@@ -223,9 +223,26 @@ def calc_arrivals_or_departures(data, column_name, timeframe):
 
     return sorted_grouped_counts
 
+
 def calc_active_case(case_arrivals, case_departures):
     cases_active = (case_arrivals - case_departures).cumsum()
     return cases_active
+
+
+def calc_average_lead_time(data, column_name, timeframe):
+    # Group the column values into intervals defined by 'timeframe'
+    grouped = pd.cut(data[column_name], bins=timeframe)
+
+    # Calculate the average value for each interval
+    grouped_mean = data.groupby(grouped)['lead_time'].mean()
+
+    # Reset the index and set it to start from 1
+    grouped_mean.reset_index(drop=True, inplace=True)
+
+    # Increment the index by 1 to start from 1 instead of 0
+    grouped_mean.index += 1
+
+    return grouped_mean
 
 
 def create_time_series(data, period: int = 10):
@@ -236,11 +253,13 @@ def create_time_series(data, period: int = 10):
     # Calculate time series for process features
     case_arrivals = calc_arrivals_or_departures(data, 'arrival', timeframe)
     case_departures = calc_arrivals_or_departures(data, 'departure', timeframe)
-    cases_active = calc_active_case(case_arrivals, case_departures)
+    case_active = calc_active_case(case_arrivals, case_departures)
+    case_lead_time = calc_average_lead_time(data, 'departure', timeframe)
+
 
     # Combine all time series to a dataframe
-    time_series_df = pd.concat([case_arrivals, cases_active, case_departures], axis=1)
-    time_series_df.columns = ['case_arrivals', 'cases_active', 'case_departures']
+    time_series_df = pd.concat([case_arrivals, case_active, case_departures, case_lead_time], axis=1)
+    time_series_df.columns = ['case_arrivals', 'case_active', 'case_departures', 'case_lead_time']
 
     return time_series_df
 
