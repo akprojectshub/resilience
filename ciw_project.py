@@ -52,26 +52,6 @@ def create_branching_routing_matrix(num_tasks, transition_prob, branching_prob):
     return routing_matrix
 
 
-def create_random_network(num_nodes):
-    # Randomly connect nodes with different probabilities
-    # routing_matrix = [[random.random() for _ in range(num_nodes)] for _ in range(num_nodes)]
-    # transition_prob = 0.8
-    # routing_matrix = create_branching_routing_matrix(num_nodes, transition_prob, 0.2)
-    routing_matrix = create_random_process_routing_matrix(num_nodes)
-
-    network = ciw.create_network(
-        arrival_distributions=[Pi] + [None] * (num_nodes - 1),
-        service_distributions=[ciw.dists.Exponential(rate=1.0)] * num_nodes,
-        routing=routing_matrix,
-        number_of_servers=list(range(1, num_nodes + 1))
-    )
-
-    print(routing_matrix)
-    visualize_network(routing_matrix)
-
-    return network, routing_matrix
-
-
 def visualize_network(routing_matrix):
     graph = nx.DiGraph()
 
@@ -89,15 +69,59 @@ def visualize_network(routing_matrix):
 
 
 
-Pi = ciw.dists.PoissonIntervals(
-    rates=[1, 5, 1],
-    endpoints=[500, 520, 1000],
-    max_sample_date=1000
-)
 
 
-def create_network():
-    # check out: https://ciw.readthedocs.io/en/latest/Reference/parameters.html?highlight=number_of_servers#number-of-servers
+
+def generate_random_routing_matrix(num_nodes: int) -> np.ndarray:
+    """
+    Generates a routing matrix representing the probabilities of routing from one node to another.
+
+    Args:
+        num_nodes (int): The number of nodes in the network.
+
+    Returns:
+        np.ndarray: A routing matrix where each row represents the probabilities of routing from one node to other nodes.
+
+    Raises:
+        ValueError: If num_nodes is not a positive integer.
+
+    """
+    # Check if num_nodes is a positive integer
+    if not isinstance(num_nodes, int) or num_nodes <= 0:
+        raise ValueError("Number of nodes must be a positive integer.")
+
+    # Initialize a routing matrix with zeros
+    routing_matrix = np.zeros((num_nodes, num_nodes))
+
+    # Iterate over nodes to populate routing matrix
+    for i in range(num_nodes - 1):
+        # Determine available destination nodes
+        available_indices = [x for x in range(num_nodes) if x > i]
+        # Limit the number of possible destinations to 3 or the remaining nodes
+        max_number_of_destination_nodes = min(3, len(available_indices))
+
+        # Decide the number of non-zero values for the current node
+        if max_number_of_destination_nodes > 1:
+            num_nonzero = np.random.randint(1, max_number_of_destination_nodes)
+            #num_nonzero = int(np.random.triangular(1, (max_number_of_destination_nodes+1)/2, max_number_of_destination_nodes))
+        else:
+            num_nonzero = 1
+
+        # Choose random destination nodes
+        available_indices = available_indices[:num_nonzero]
+        indices = np.random.choice(available_indices, size=num_nonzero, replace=False)
+
+        # Generate random values for the chosen destination nodes
+        values = np.random.rand(num_nonzero)
+        # Normalize values so they sum up to 1
+        values /= np.sum(values)
+        # Assign the normalized values to the routing matrix
+        routing_matrix[i, indices] = np.round(values, 2)
+
+    return routing_matrix.tolist()
+
+
+def generate_routing_matrix_version_0():
 
     routing_matrix = [
         [0.0, 0.8, 0.0, 0.0, 0.2, 0.0],
@@ -107,19 +131,7 @@ def create_network():
         [0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
         [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]]
 
-    num_nodes = len(routing_matrix)
-
-    network = ciw.create_network(
-        arrival_distributions=[Pi] + [None] * (num_nodes - 1),
-        service_distributions=[ciw.dists.Exponential(rate=2.0)] * num_nodes,
-        routing=routing_matrix,
-        #number_of_servers=list(range(1, num_nodes + 1))
-        number_of_servers = [1] * num_nodes
-    )
-
-    visualize_network(routing_matrix)
-
-    return network
+    return routing_matrix
 
 
 def plot_histogram(data: list):
@@ -132,12 +144,6 @@ def plot_histogram(data: list):
 
     # Display the plot
     plt.show()
-
-
-def extract_arrival_rate(recs):
-    arrivals = [round(r.arrival_date, 1) for r in recs]
-    return arrivals
-
 
 
 def simulate_network(network, sim_time, seed: int = 1):
@@ -252,10 +258,10 @@ def calc_average_lead_time(data, column_name, timeframe):
     return grouped_mean
 
 
-def create_time_series(data, period: int = 10):
+def create_time_series(data, windowing: int = 10):
 
     # Crete timeframe given max and min time from the log and a given period
-    timeframe = calc_timeframe(data, period)
+    timeframe = calc_timeframe(data, windowing)
 
     # Calculate time series for process features
     case_arrivals = calc_arrivals_or_departures(data, 'arrival', timeframe)
@@ -287,11 +293,13 @@ def extract_first_increasing_sequence(nums):
     return sequence
 
 
-def calculate_resilience_measures(time_series, disruption_feature, tol_level: float = 0.5):
+def calculate_resilience_measures(time_series, resilience_scenario):
 
     # Define the shock moment
-    shock_index = 50
+    tol_level = resilience_scenario['tol_level']
+    shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
 
+    # Define data before and after the disruption
     data_before_disruption = time_series.loc[:shock_index]
     data_after_disruption = time_series.loc[shock_index+1:]
 
@@ -301,7 +309,7 @@ def calculate_resilience_measures(time_series, disruption_feature, tol_level: fl
     tol_deviation = lead_time_std_before_disruption * tol_level
     lead_time_upper_threshold = lead_time_avg_before_disruption + tol_deviation
 
-    # Caclulate resilience measure:
+    # Calculate resilience measure:
     deviation_periods_index = [i for i, v in enumerate(data_after_disruption.case_lead_time.values) if abs(v) > lead_time_upper_threshold]
     if deviation_periods_index:
         deviation_periods_value = [v for i, v in enumerate(data_after_disruption.case_lead_time.values) if
@@ -334,26 +342,89 @@ def calculate_resilience_measures(time_series, disruption_feature, tol_level: fl
     result[IRAfields.max_impact.value] = max_impact
     result[IRAfields.max_impact_moment.value] = max_impact_moment
     result[IRAfields.cum_loss.value] = cum_loss
-    result_df = pd.DataFrame(result, index=[disruption_feature])
+    result_df = pd.DataFrame(result, index=[resilience_scenario['disruption']])
 
     return result_df
 
 
+def generate_process_model(resilience_scenario):
+
+    model_option = resilience_scenario['process_model']['option']
+    if model_option == 'model_v0':
+        routing_matrix = generate_routing_matrix_version_0()
+    else:
+        routing_matrix = generate_random_routing_matrix(resilience_scenario['process_model']['num_nodes'])
+
+    return routing_matrix
+
+
+def create_network(resilience_scenario):
+    # check out: https://ciw.readthedocs.io/en/latest/Reference/parameters.html?highlight=number_of_servers#number-of-servers
+
+
+    # Define model (using a routing matrix)
+    #resilience_scenario['process_model']['option'] = 'model_v0'
+    routing_matrix = generate_process_model(resilience_scenario)
+    visualize_network(routing_matrix)
+    num_nodes = len(routing_matrix)
+
+
+    # Disruption in the arrivals
+    Pi = ciw.dists.PoissonIntervals(
+        rates=resilience_scenario['arrivals']['rates'],
+        endpoints=resilience_scenario['arrivals']['endpoints'],
+        max_sample_date=resilience_scenario['arrivals']['max_sample_date']
+    )
+
+    network = ciw.create_network(
+        arrival_distributions=[Pi] + [None] * (num_nodes - 1),
+        service_distributions=[ciw.dists.Exponential(rate=resilience_scenario['service_rate'])] * num_nodes,
+        routing=routing_matrix,
+        number_of_servers=[1] * num_nodes
+    )
+
+    return network
+
+
+def plot_time_series(time_series):
+    fig, axes = plt.subplots(nrows=len(time_series.columns), ncols=1, figsize=(10, 8))
+
+    # Plot each column in a separate subplot
+    for i, column in enumerate(time_series.columns):
+        time_series[column].plot(ax=axes[i])
+        axes[i].set_ylabel(column)
+
+    plt.tight_layout()
+    plt.show()
+
 
 def main():
-    # network, routing_matrix = create_random_network(num_nodes)
-    network = create_network()
-    recs_all = simulate_network(network, 1200)
+
+    resilience_scenario = {'process_model': {'option': 'random',
+                                             'num_nodes': 7},
+                            'arrivals': {'rates': [1, 5, 1],
+                                        'endpoints': [1500, 1520, 2000],
+                                        'max_sample_date': 3000},
+                           'service_rate': 2.0,
+                           'windowing': 10,
+                           'tol_level': 0.5,
+                           'disruption': 'arrival',
+                           }
+
+
+    network = create_network(resilience_scenario)
+    recs_all = simulate_network(network, resilience_scenario['arrivals']['max_sample_date'])
     event_log_df = create_event_log(recs_all)
     features_per_case = extract_case_features(event_log_df)
-    time_series = create_time_series(features_per_case)
-    resilience_measures = calculate_resilience_measures(time_series, 'arrival')
+    time_series = create_time_series(features_per_case, resilience_scenario['windowing'])
+    resilience_measures = calculate_resilience_measures(time_series, resilience_scenario)
+    print(resilience_measures[['time_to_impact', 'recovery_time', 'maximum_impact', 'max_impact_moment', 'cum_loss']])
 
-    time_series.case_arrivals.plot()
-    plt.show()
     time_series.plot()
     plt.show()
-    print()
+
+    plot_time_series(time_series)
+
 
 if __name__ == "__main__":
     main()
