@@ -84,6 +84,14 @@ def visualize_network(routing_matrix):
     plt.show()
 
 
+
+Pi = ciw.dists.PoissonIntervals(
+    rates=[1, 5, 1],
+    endpoints=[500, 520, 1000],
+    max_sample_date=1000
+)
+
+
 def create_network():
     # check out: https://ciw.readthedocs.io/en/latest/Reference/parameters.html?highlight=number_of_servers#number-of-servers
 
@@ -99,7 +107,7 @@ def create_network():
 
     network = ciw.create_network(
         arrival_distributions=[Pi] + [None] * (num_nodes - 1),
-        service_distributions=[ciw.dists.Exponential(rate=1.0)] * num_nodes,
+        service_distributions=[ciw.dists.Exponential(rate=2.0)] * num_nodes,
         routing=routing_matrix,
         #number_of_servers=list(range(1, num_nodes + 1))
         number_of_servers = [1] * num_nodes
@@ -139,11 +147,6 @@ def simulate_network(network, sim_time, seed: int = 1):
     return recs_all
 
 
-Pi = ciw.dists.PoissonIntervals(
-    rates=[1, 5, 1],
-    endpoints=[500, 550, 1000],
-    max_sample_date=1000
-)
 
 def extract_event_logs(recs_all):
     all_event_logs_df = []
