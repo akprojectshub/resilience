@@ -4,6 +4,10 @@ import random
 import networkx as nx
 import numpy as np
 import pandas as pd
+from packages.impulse_response_analysis import set_ir_analysis_results
+from packages.axillary_classes import IRAfields
+
+
 # class TimeDependentDist(ciw.dists.Distribution):
 #
 #     def sample(self, t, ind=None):
@@ -267,6 +271,74 @@ def create_time_series(data, period: int = 10):
     return time_series_df
 
 
+def extract_first_increasing_sequence(nums):
+    if not nums:
+        return []
+
+    sequence = [nums[0]]
+    for i in range(1, len(nums)):
+        if nums[i] == sequence[-1] + 1:
+            sequence.append(nums[i])
+        elif nums[i] <= sequence[-1]:
+            sequence = [nums[i]]
+        else:
+            break
+
+    return sequence
+
+
+def calculate_resilience_measures(time_series, disruption_feature, tol_level: float = 0.5):
+
+    # Define the shock moment
+    shock_index = 50
+
+    data_before_disruption = time_series.loc[:shock_index]
+    data_after_disruption = time_series.loc[shock_index+1:]
+
+    # Define lead time's upper tolerated deviation threshold
+    lead_time_avg_before_disruption = data_before_disruption.case_lead_time.mean()
+    lead_time_std_before_disruption = data_before_disruption.case_lead_time.std()
+    tol_deviation = lead_time_std_before_disruption * tol_level
+    lead_time_upper_threshold = lead_time_avg_before_disruption + tol_deviation
+
+    # Caclulate resilience measure:
+    deviation_periods_index = [i for i, v in enumerate(data_after_disruption.case_lead_time.values) if abs(v) > lead_time_upper_threshold]
+    if deviation_periods_index:
+        deviation_periods_value = [v for i, v in enumerate(data_after_disruption.case_lead_time.values) if
+                                   abs(v) > lead_time_upper_threshold]
+        deviation_period_index_relevant = extract_first_increasing_sequence(deviation_periods_index)
+        deviation_period_value_relevant = [deviation_periods_value[i] for i in deviation_period_index_relevant]
+
+        time_to_impact = deviation_period_index_relevant[0]
+        recovery_moment = deviation_period_index_relevant[-1]
+        recovery_time = recovery_moment - time_to_impact + 1
+        max_deviation_index, max_deviation_value = max(enumerate(deviation_period_value_relevant), key=lambda x: abs(x[1]))
+        max_impact = max_deviation_value
+        max_impact_moment = max_deviation_index
+        # Todo: check in the initial calculation of cum_loss if we account for the tolerated deviation
+        cum_loss = np.cumsum(deviation_period_value_relevant)[-1] - lead_time_upper_threshold * len(deviation_period_value_relevant)
+    else:
+        time_to_impact = 0
+        recovery_moment = 0
+        recovery_time = 0
+        max_impact = 0
+        max_impact_moment = 0
+        cum_loss = 0
+
+    result = {}
+    result[IRAfields.tol_level.value] = tol_level
+    result[IRAfields.tol_deviation.value] = tol_deviation
+    result[IRAfields.time_to_impact.value] = time_to_impact
+    result[IRAfields.time_to_recovery.value] = recovery_moment
+    result[IRAfields.recovery_time.value] = recovery_time
+    result[IRAfields.max_impact.value] = max_impact
+    result[IRAfields.max_impact_moment.value] = max_impact_moment
+    result[IRAfields.cum_loss.value] = cum_loss
+    result_df = pd.DataFrame(result, index=[disruption_feature])
+
+    return result_df
+
+
 
 def main():
     # network, routing_matrix = create_random_network(num_nodes)
@@ -275,7 +347,13 @@ def main():
     event_log_df = create_event_log(recs_all)
     features_per_case = extract_case_features(event_log_df)
     time_series = create_time_series(features_per_case)
+    resilience_measures = calculate_resilience_measures(time_series, 'arrival')
 
+    time_series.case_arrivals.plot()
+    plt.show()
+    time_series.plot()
+    plt.show()
+    print()
 
 if __name__ == "__main__":
     main()
