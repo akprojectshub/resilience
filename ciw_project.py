@@ -386,7 +386,7 @@ def create_network(resilience_scenario):
 
     # Define model (using a routing matrix)
     routing_matrix = generate_process_model(resilience_scenario)
-    visualize_network(routing_matrix)
+    #visualize_network(routing_matrix)
     num_nodes = len(routing_matrix)
 
     # Disruption in the arrivals
@@ -457,6 +457,60 @@ def set_resilience_scenario(option: str = 'disruption_in_arrivals'):
     return resilience_scenario
 
 
+def estimate_tobe_and_asis_disruption(time_series, feature, resilience_scenario, rate):
+    # Define the shock moment
+    shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
+
+    # Define data before and after the disruption
+    data_before_disruption = time_series.loc[:shock_index]
+    data_after_disruption = time_series.loc[shock_index+1:]
+
+    feature_mean = data_before_disruption[feature].mean()
+    feature_std = data_before_disruption[feature].std()
+    disruption_2_std = feature_mean + 2 * feature_std
+    disruption_3_std = feature_mean + 3 * feature_std
+    disruption_actual = data_after_disruption[feature].max()
+    deviation_2_std = round(abs(disruption_actual-disruption_2_std) / disruption_actual *100, 4)
+    deviation_3_std = round(abs(disruption_actual-disruption_3_std) / disruption_actual *100, 4)
+
+    result = {}
+    result['rate'] = rate
+    result['feature'] = feature
+    result['disruption_actual'] = disruption_actual
+    result['disruption_2_std'] = disruption_2_std
+    result['disruption_3_std'] = disruption_3_std
+    result['deviation_2_std'] = deviation_2_std
+    result['deviation_3_std'] = deviation_3_std
+    result_df = pd.DataFrame(result, index=[0])
+
+    return result_df
+
+
+
+def estimate_change_in_arrivals_on_disruption_site():
+
+    resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
+    arrival_rates = [1, 2, 3, 4, 5]
+    feature = 'case_arrivals'
+    resutls_all_df = pd.DataFrame()
+    for rate in arrival_rates:
+        resilience_scenario['arrivals']['rates'] = [0.5, rate, 0.5]
+        network = create_network(resilience_scenario)
+        recs_all, system_state = simulate_network(network, resilience_scenario['arrivals']['max_sample_date'])
+        event_log_df = create_event_log(recs_all)
+        time_series = create_time_series(event_log_df, system_state, resilience_scenario['windowing'])
+
+        time_series.plot()
+        plt.show()
+        plot_time_series(time_series)
+
+        resutls_df = estimate_tobe_and_asis_disruption(time_series, feature, resilience_scenario, rate)
+        resutls_all_df = pd.concat([resutls_all_df, resutls_df], ignore_index=True)
+    print(resutls_all_df)
+    return resutls_df
+
+
+
 def main():
 
     resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
@@ -467,15 +521,15 @@ def main():
     recs_all, system_state = simulate_network(network, resilience_scenario['arrivals']['max_sample_date'])
     event_log_df = create_event_log(recs_all)
     time_series = create_time_series(event_log_df, system_state, resilience_scenario['windowing'])
-    resilience_measures = calculate_resilience_measures(time_series, resilience_scenario)
-
-    print(resilience_measures[['time_to_impact', 'recovery_time', 'maximum_impact', 'max_impact_moment', 'cum_loss']])
 
     time_series.plot()
     plt.show()
-
     plot_time_series(time_series)
+
+    resilience_measures = calculate_resilience_measures(time_series, resilience_scenario)
+    print(resilience_measures[['time_to_impact', 'recovery_time', 'maximum_impact', 'max_impact_moment', 'cum_loss']])
 
 
 if __name__ == "__main__":
+    #estimate_change_in_arrivals_on_disruption_site()
     main()
