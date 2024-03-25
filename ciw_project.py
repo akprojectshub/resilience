@@ -411,9 +411,14 @@ def create_network(resilience_scenario):
         max_sample_date=resilience_scenario['arrivals']['max_sample_date']
     )
 
+    # Define disruption in the available resources
+
+
+
     network = ciw.create_network(
         arrival_distributions=[Pi] + [None] * (num_nodes - 1),
-        service_distributions=[ciw.dists.Exponential(rate=resilience_scenario['service_rate'])] * num_nodes,
+        #service_distributions=[ciw.dists.Exponential(rate=resilience_scenario['service_rate'])] * num_nodes,
+        service_distributions=[TimeDependentServiceRate()] * num_nodes,
         routing=routing_matrix,
         number_of_servers=[1] * num_nodes
     )
@@ -421,23 +426,30 @@ def create_network(resilience_scenario):
     return network
 
 
-def plot_time_series(time_series):
-    fig, axes = plt.subplots(nrows=len(time_series.columns), ncols=1, figsize=(10, 8))
+class TimeDependentServiceRate(ciw.dists.Distribution):
+    def sample(self, t, ind=None):
+        if 1500.0 < t <= 1520.0:
+            return ciw.dists.Exponential(rate=0.5).sample()
+        return ciw.dists.Exponential(rate=2.0).sample()
 
-    # Plot each column in a separate subplot
-    for i, column in enumerate(time_series.columns):
-        time_series[column].plot(ax=axes[i])
-        axes[i].set_ylabel(column)
-
-    plt.tight_layout()
-    plt.show()
 
 
 def main():
 
-    resilience_scenario = {'process_model': {'option': 'random',
+    # resilience_scenario = {'process_model': {'option': 'model_v0',
+    #                                          'num_nodes': 7},
+    #                         'arrivals': {'rates': [1, 5, 1],
+    #                                     'endpoints': [1500, 1520, 2000],
+    #                                     'max_sample_date': 3000},
+    #                        'service_rate': 2.0,
+    #                        'windowing': 10,
+    #                        'tol_level': 0.5,
+    #                        'disruption': 'arrival',
+    #                        }
+
+    resilience_scenario = {'process_model': {'option': 'model_v0',
                                              'num_nodes': 7},
-                            'arrivals': {'rates': [1, 5, 1],
+                            'arrivals': {'rates': [1, 1, 1],
                                         'endpoints': [1500, 1520, 2000],
                                         'max_sample_date': 3000},
                            'service_rate': 2.0,
@@ -446,13 +458,12 @@ def main():
                            'disruption': 'arrival',
                            }
 
-
     network = create_network(resilience_scenario)
-    recs_all = simulate_network(network, resilience_scenario['arrivals']['max_sample_date'])
+    recs_all, system_state = simulate_network(network, resilience_scenario['arrivals']['max_sample_date'])
     event_log_df = create_event_log(recs_all)
-    features_per_case = extract_case_features(event_log_df)
-    time_series = create_time_series(features_per_case, resilience_scenario['windowing'])
+    time_series = create_time_series(event_log_df, system_state, resilience_scenario['windowing'])
     resilience_measures = calculate_resilience_measures(time_series, resilience_scenario)
+
     print(resilience_measures[['time_to_impact', 'recovery_time', 'maximum_impact', 'max_impact_moment', 'cum_loss']])
 
     time_series.plot()
