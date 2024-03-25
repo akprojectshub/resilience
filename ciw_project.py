@@ -149,12 +149,15 @@ def plot_histogram(data: list):
 def simulate_network(network, sim_time, seed: int = 1):
     recs_all = []
     ciw.seed(seed)
-    Q = ciw.Simulation(network)
+    Q = ciw.Simulation(network, tracker=ciw.trackers.SystemPopulation())
     Q.simulate_until_max_time(sim_time)
     recs = Q.get_all_records()
     recs_all.extend(recs)
 
-    return recs_all
+    system_state = pd.DataFrame(Q.statetracker.history, columns=['time', 'state'])
+
+
+    return recs_all, system_state
 
 
 
@@ -237,7 +240,7 @@ def calc_arrivals_or_departures(data, column_name, timeframe):
     return sorted_grouped_counts
 
 
-def calc_active_case(case_arrivals, case_departures):
+def calc_active_cases_at_window_end(case_arrivals, case_departures):
     cases_active = (case_arrivals - case_departures).cumsum()
     return cases_active
 
@@ -258,17 +261,20 @@ def calc_average_lead_time(data, column_name, timeframe):
     return grouped_mean
 
 
-def create_time_series(data, windowing: int = 10):
+def create_time_series(event_log_df, system_state, windowing: int = 10):
+
+    # Extract relevant time info per case
+    features_per_case = extract_case_features(event_log_df)
 
     # Crete timeframe given max and min time from the log and a given period
-    timeframe = calc_timeframe(data, windowing)
+    timeframe = calc_timeframe(features_per_case, windowing)
 
     # Calculate time series for process features
-    case_arrivals = calc_arrivals_or_departures(data, 'arrival', timeframe)
-    case_departures = calc_arrivals_or_departures(data, 'departure', timeframe)
-    case_active = calc_active_case(case_arrivals, case_departures)
-    case_lead_time = calc_average_lead_time(data, 'departure', timeframe)
-
+    case_arrivals = calc_arrivals_or_departures(features_per_case, 'arrival', timeframe)
+    case_departures = calc_arrivals_or_departures(features_per_case, 'departure', timeframe)
+    #case_active_at_window_end = calc_active_cases_at_window_end(case_arrivals, case_departures)
+    case_lead_time = calc_average_lead_time(features_per_case, 'departure', timeframe)
+    case_active = calc_active_cases(system_state, timeframe)
 
     # Combine all time series to a dataframe
     time_series_df = pd.concat([case_arrivals, case_active, case_departures, case_lead_time], axis=1)
@@ -358,16 +364,45 @@ def generate_process_model(resilience_scenario):
     return routing_matrix
 
 
+
+
+
+def plot_time_series(time_series):
+    fig, axes = plt.subplots(nrows=len(time_series.columns), ncols=1, figsize=(10, 8))
+
+    # Plot each column in a separate subplot
+    for i, column in enumerate(time_series.columns):
+        time_series[column].plot(ax=axes[i])
+        axes[i].set_ylabel(column)
+
+    plt.tight_layout()
+    plt.show()
+
+
+def calc_active_cases(system_state, timeframe):
+
+    # Group the column values into intervals defined by 'timeframe'
+    grouped = pd.cut(system_state['time'], bins=timeframe)
+
+    # Find the maximum value in each interval
+    grouped_max = system_state.groupby(grouped).max()
+
+    # Reset the index and set it to start from 1
+    grouped_max.reset_index(drop=True, inplace=True)
+    grouped_max.index += 1
+
+    return grouped_max['state']
+
+
+
 def create_network(resilience_scenario):
     # check out: https://ciw.readthedocs.io/en/latest/Reference/parameters.html?highlight=number_of_servers#number-of-servers
 
 
     # Define model (using a routing matrix)
-    #resilience_scenario['process_model']['option'] = 'model_v0'
     routing_matrix = generate_process_model(resilience_scenario)
     visualize_network(routing_matrix)
     num_nodes = len(routing_matrix)
-
 
     # Disruption in the arrivals
     Pi = ciw.dists.PoissonIntervals(
