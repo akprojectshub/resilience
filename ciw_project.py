@@ -4,20 +4,7 @@ import random
 import networkx as nx
 import numpy as np
 import pandas as pd
-from packages.impulse_response_analysis import set_ir_analysis_results
 from packages.axillary_classes import IRAfields
-
-
-# class TimeDependentDist(ciw.dists.Distribution):
-#
-#     def sample(self, t, ind=None):
-#         if t % 24 < 12.0:
-#             return 0.5
-#         if t % 24 < 14.0:
-#             return 0.25
-#         if t % 24 < 20.0:
-#             return 0.75
-#         return 1.5
 
 
 def create_random_process_routing_matrix(num_nodes):
@@ -396,8 +383,6 @@ def calc_active_cases(system_state, timeframe):
 
 
 def create_network(resilience_scenario):
-    # check out: https://ciw.readthedocs.io/en/latest/Reference/parameters.html?highlight=number_of_servers#number-of-servers
-
 
     # Define model (using a routing matrix)
     routing_matrix = generate_process_model(resilience_scenario)
@@ -410,15 +395,15 @@ def create_network(resilience_scenario):
         endpoints=resilience_scenario['arrivals']['endpoints'],
         max_sample_date=resilience_scenario['arrivals']['max_sample_date']
     )
+    dist_arrival = [Pi] + [None] * (num_nodes - 1)
 
     # Define disruption in the available resources
-
+    dist_service = [resilience_scenario['service_rate']] * num_nodes
 
 
     network = ciw.create_network(
-        arrival_distributions=[Pi] + [None] * (num_nodes - 1),
-        #service_distributions=[ciw.dists.Exponential(rate=resilience_scenario['service_rate'])] * num_nodes,
-        service_distributions=[TimeDependentServiceRate()] * num_nodes,
+        arrival_distributions=dist_arrival,
+        service_distributions=dist_service,
         routing=routing_matrix,
         number_of_servers=[1] * num_nodes
     )
@@ -433,30 +418,50 @@ class TimeDependentServiceRate(ciw.dists.Distribution):
         return ciw.dists.Exponential(rate=2.0).sample()
 
 
+def set_resilience_scenario(option: str = 'disruption_in_arrivals'):
+
+    if option == 'disruption_in_resources':
+        resilience_scenario = {'process_model': {'option': 'model_v0',
+                                                 'num_nodes': 7},
+                                'arrivals': {'rates': [1, 1, 1],
+                                            'endpoints': [1500, 1520, 2000],
+                                            'max_sample_date': 3000},
+                               'service_rate': TimeDependentServiceRate(),
+                               'windowing': 10,
+                               'tol_level': 0.5,
+                               'disruption': 'arrival',
+                               }
+    elif option == 'disruption_in_arrivals_and_resources':
+        resilience_scenario = {'process_model': {'option': 'model_v0',
+                                                 'num_nodes': 7},
+                                'arrivals': {'rates': [1, 5, 1],
+                                            'endpoints': [1500, 1520, 2000],
+                                            'max_sample_date': 3000},
+                               'service_rate': TimeDependentServiceRate(),
+                               'windowing': 10,
+                               'tol_level': 0.5,
+                               'disruption': 'arrival',
+                               }
+    else:
+        resilience_scenario = {'process_model': {'option': 'model_v0',
+                                                 'num_nodes': 7},
+                                'arrivals': {'rates': [1, 5, 1],
+                                            'endpoints': [1500, 1520, 2000],
+                                            'max_sample_date': 3000},
+                               'service_rate': ciw.dists.Exponential(rate=2.0),
+                               'windowing': 10,
+                               'tol_level': 0.5,
+                               'disruption': 'arrival',
+                               }
+
+    return resilience_scenario
+
 
 def main():
 
-    # resilience_scenario = {'process_model': {'option': 'model_v0',
-    #                                          'num_nodes': 7},
-    #                         'arrivals': {'rates': [1, 5, 1],
-    #                                     'endpoints': [1500, 1520, 2000],
-    #                                     'max_sample_date': 3000},
-    #                        'service_rate': 2.0,
-    #                        'windowing': 10,
-    #                        'tol_level': 0.5,
-    #                        'disruption': 'arrival',
-    #                        }
-
-    resilience_scenario = {'process_model': {'option': 'model_v0',
-                                             'num_nodes': 7},
-                            'arrivals': {'rates': [1, 1, 1],
-                                        'endpoints': [1500, 1520, 2000],
-                                        'max_sample_date': 3000},
-                           'service_rate': 2.0,
-                           'windowing': 10,
-                           'tol_level': 0.5,
-                           'disruption': 'arrival',
-                           }
+    resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
+    #resilience_scenario = set_resilience_scenario(option='disruption_in_resources')
+    #resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals_and_resources')
 
     network = create_network(resilience_scenario)
     recs_all, system_state = simulate_network(network, resilience_scenario['arrivals']['max_sample_date'])
