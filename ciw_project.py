@@ -691,7 +691,8 @@ def resilience_analysis_standard(resilience_scenario,
 
     if ir_analysis_successful:
         irf_values, irf_stderr = get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario)
-        feature_impulse_shocks = set_feature_impulse_shocks(opt_model)
+        feature_impulse_shocks = set_feature_impulse_shocks(opt_model, 1)
+        feature_impulse_shocks = {key: value * resilience_scenario['disruption_size'][0] for key, value in feature_impulse_shocks.items()}
         irf_values_scaled = rescale_response_values(irf_values, feature_impulse_shocks)
         irf_stderr_scaled = rescale_response_values(irf_stderr, feature_impulse_shocks)
         tol_deviation = get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level)
@@ -792,6 +793,7 @@ def set_disruption_magnitude(time_series, resilience_scenario):
     for disruption_feature in resilience_scenario['disruption']:
         avg_before_disruption = data_before_disruption[disruption_feature].mean()
         std_before_disruption = data_before_disruption[disruption_feature].std()
+        print(f"Feature: {disruption_feature}, std: {std_before_disruption}")
         tol_deviation = std_before_disruption * resilience_scenario['tol_level']
         lead_time_upper_threshold = avg_before_disruption + tol_deviation
         deviation_periods_index = [i for i, v in enumerate(data_after_disruption[disruption_feature].values) if abs(v) > lead_time_upper_threshold]
