@@ -192,11 +192,13 @@ def extract_case_features(event_logs):
     data_record = []
     for customer_id, group in event_logs_grouped:
         case_arrival_time = group.ArrivalTime.min()
-        case_departure_time = group.ExitTime.max()
-        lead_time = case_departure_time - case_arrival_time
-        data_record.append([customer_id, case_arrival_time, case_departure_time, lead_time])
+        case_completion_time = group.ExitTime.max()
+        lead_time = case_completion_time - case_arrival_time
+        control_flow = [1] + group.Destination.tolist()[:-1] #remove last destination "-1" and add the first one (always "0")
+        server_id_per_node = group.ServerID.tolist()
+        data_record.append([customer_id, case_arrival_time, case_completion_time, lead_time, control_flow, server_id_per_node])
 
-    date_records_df = pd.DataFrame(data_record, columns=['case_id', 'arrival', 'departure', 'lead_time'])
+    date_records_df = pd.DataFrame(data_record, columns=['case_id', 'arrival', 'departure', 'lead_time', 'control_flow', 'server_id_per_node'])
 
     return date_records_df
 
@@ -248,6 +250,29 @@ def calc_average_lead_time(data, column_name, timeframe):
     return grouped_mean
 
 
+def calc_active_servers(data, timeframe):
+
+    grouped = pd.cut(data['arrival'], bins=timeframe)
+    data_grouped = data.groupby(grouped)
+    # extract key data per customer id
+    result = []
+    for window, group in data_grouped:
+        big_list = [(control_flow, server_id) for _, row in group.iterrows() for control_flow, server_id in
+                    zip(row['control_flow'], row['server_id_per_node'])]
+        active_servers = len(set(big_list))
+        result.append([window, active_servers])
+
+    index = range(1, len(data_grouped)+1)
+    values = [value for _, value in result]
+
+    active_servers = pd.Series(values, index=index, name='active_servers')
+
+    # active_servers_df = pd.DataFrame(result, columns=['Interval', 'Value']).set_index('Interval')
+    # active_servers_df.reset_index(drop=True, inplace=True)
+    # active_servers_df.index += 1
+    return active_servers
+
+
 def create_time_series(event_log_df, system_state, windowing: int = 10):
 
     # Extract relevant time info per case
@@ -262,10 +287,13 @@ def create_time_series(event_log_df, system_state, windowing: int = 10):
     #case_active_at_window_end = calc_active_cases_at_window_end(case_arrivals, case_departures)
     case_lead_time = calc_average_lead_time(features_per_case, 'departure', timeframe)
     case_active = calc_active_cases(system_state, timeframe)
+    active_servers = calc_active_servers(features_per_case, timeframe)
+
+
 
     # Combine all time series to a dataframe
-    time_series_df = pd.concat([case_arrivals, case_active, case_departures, case_lead_time], axis=1)
-    time_series_df.columns = ['case_arrivals', 'case_active', 'case_departures', 'case_lead_time']
+    time_series_df = pd.concat([case_arrivals, case_active, case_departures, case_lead_time, active_servers], axis=1)
+    time_series_df.columns = ['case_arrivals', 'case_active', 'case_departures', 'case_lead_time', 'active_servers']
 
     return time_series_df
 
