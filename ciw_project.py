@@ -456,46 +456,50 @@ def set_resilience_scenario(option: str = 'no_disruption'):
     if option == 'disruption_in_arrivals':
         resilience_scenario = {'process_model': {'option': 'model_v0',
                                                  'num_nodes': 7},
-                                'arrivals': {'rates': [1, 5, 1],
+                                'arrivals': {'rates': [4, 8, 4],
                                             'endpoints': [1500, 1520, 2000],
                                             'max_sample_date': 3000},
                                'service_rate': ciw.dists.Exponential(rate=2.0),
                                'server_schedule': 3,
                                'windowing': 10,
                                'tol_level': 0.5,
-                               'disruption': option,
-                               ResilienceScenarioSets.kpi.value: "case_lead_time",
+                               'disruption': ['case_arrivals'],
+                               'disruption_size': ['na'],
+                               'forecast_horizon': 0.5,
+                               ResilienceScenarioSets.kpi.value: ["case_lead_time"],
                                }
 
     elif option == 'disruption_in_resources':
         resilience_scenario = {'process_model': {'option': 'model_v0',
                                                  'num_nodes': 7},
-                                'arrivals': {'rates': [1, 1, 1],
+                                'arrivals': {'rates': [4, 8, 4],
                                             'endpoints': [1500, 1520, 2000],
                                             'max_sample_date': 3000},
                                #'service_rate': TimeDependentServiceRate(),
                                'service_rate': ciw.dists.Exponential(rate=2.0),
                                'server_schedule': ciw.Schedule(schedule=[[3, 1500], [3, 1520], [3, 3000]]),
-
                                'windowing': 10,
                                'tol_level': 0.5,
-                               'disruption': option,
-                               ResilienceScenarioSets.kpi.value: "case_lead_time",
+                               'disruption': ['active_servers'],
+                               'disruption_size': ['na'],
+                               'forecast_horizon': 0.5,
+                               ResilienceScenarioSets.kpi.value: ["case_lead_time"],
                                }
     elif option == 'disruption_in_arrivals_and_resources':
         resilience_scenario = {'process_model': {'option': 'model_v0',
                                                  'num_nodes': 7},
-                                'arrivals': {'rates': [1, 5, 1],
+                                'arrivals': {'rates': [4, 8, 4],
                                             'endpoints': [1500, 1520, 2000],
                                             'max_sample_date': 3000},
                                #'service_rate': TimeDependentServiceRate(),
                                'service_rate': ciw.dists.Exponential(rate=2.0),
                                'server_schedule': ciw.Schedule(schedule=[[3, 1500], [1, 1520], [3, 3000]]),
-
                                'windowing': 10,
                                'tol_level': 0.5,
-                               'disruption': option,
-                               ResilienceScenarioSets.kpi.value: "case_lead_time",
+                               'disruption': ['case_arrivals', 'active_servers'],
+                               'disruption_size': ['na', 'na'],
+                               'forecast_horizon': 0.5,
+                               ResilienceScenarioSets.kpi.value: ["case_lead_time"],
                                }
     else:
         resilience_scenario = {'process_model': {'option': 'model_v0',
@@ -507,8 +511,10 @@ def set_resilience_scenario(option: str = 'no_disruption'):
                                'server_schedule': 3,
                                'windowing': 10,
                                'tol_level': 0.5,
-                               'disruption': option,
-                               ResilienceScenarioSets.kpi.value: "case_lead_time",
+                               'disruption': ['no_disruption'],
+                               'disruption_size': ['na'],
+                               'forecast_horizon': 0.5,
+                               ResilienceScenarioSets.kpi.value: ["case_lead_time"],
                                }
 
     return resilience_scenario
@@ -640,8 +646,7 @@ def model_diagnostics(model_fitted, trend, percentile, model_id):
 def get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario):
 
     result_expected = pd.DataFrame()
-
-    kpi = 'case_lead_time'
+    kpi = resilience_scenario[ResilienceScenarioSets.kpi.value][0]
     kpi_index = opt_irf.model.names.index(kpi)
 
     for feature_index, feature in enumerate(opt_irf.model.names):
@@ -669,7 +674,7 @@ def get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scena
 
 
 def get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level):
-    kpi = resilience_scenario[ResilienceScenarioSets.kpi.value]
+    kpi = resilience_scenario[ResilienceScenarioSets.kpi.value][0]
     tol_deviation = tol_level * feature_impulse_shocks[kpi]
     return tol_deviation
 
