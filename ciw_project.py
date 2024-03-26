@@ -548,31 +548,6 @@ def estimate_tobe_and_asis_disruption(time_series, feature, resilience_scenario,
     return result_df
 
 
-
-def estimate_change_in_arrivals_on_disruption_site():
-
-    resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
-    arrival_rates = [1, 2, 3, 4, 5]
-    feature = 'case_arrivals'
-    resutls_all_df = pd.DataFrame()
-    for rate in arrival_rates:
-        resilience_scenario['arrivals']['rates'] = [0.5, rate, 0.5]
-        network = create_network(resilience_scenario)
-        recs_all, system_state = simulate_network(network, resilience_scenario['arrivals']['max_sample_date'])
-        event_log_df = create_event_log(recs_all)
-        time_series = create_time_series(event_log_df, system_state, resilience_scenario['windowing'])
-
-        time_series.plot()
-        plt.show()
-        plot_time_series(time_series)
-
-        resutls_df = estimate_tobe_and_asis_disruption(time_series, feature, resilience_scenario, rate)
-        resutls_all_df = pd.concat([resutls_all_df, resutls_df], ignore_index=True)
-    print(resutls_all_df)
-    return resutls_df
-
-
-
 def generate_feature_combinations(feature_names: list, only_base=True):
 
 
@@ -817,5 +792,4 @@ def main():
 
 
 if __name__ == "__main__":
-    #estimate_change_in_arrivals_on_disruption_site()
     main()
