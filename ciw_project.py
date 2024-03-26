@@ -324,6 +324,8 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
     # Define data before and after the disruption
     data_before_disruption = time_series.loc[:shock_index]
     data_after_disruption = time_series.loc[shock_index+1:]
+    horizon_cut = min(int(resilience_scenario['forecast_horizon'] * len(data_before_disruption)), len(data_after_disruption))
+    data_after_disruption = data_after_disruption[:horizon_cut]
 
     # Define lead time's upper tolerated deviation threshold
     lead_time_avg_before_disruption = data_before_disruption.case_lead_time.mean()
