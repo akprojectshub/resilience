@@ -148,10 +148,7 @@ def simulate_network(network, sim_time, seed: int = 1):
     Q.simulate_until_max_time(sim_time)
     recs = Q.get_all_records()
     recs_all.extend(recs)
-
     system_state = pd.DataFrame(Q.statetracker.history, columns=['time', 'state'])
-
-
     return recs_all, system_state
 
 
@@ -291,13 +288,9 @@ def create_time_series(event_log_df, system_state, windowing: int = 10):
 
     # Calculate time series for process features
     case_arrivals = calc_arrivals_or_departures(features_per_case, 'arrival', timeframe)
-    #case_departures = calc_arrivals_or_departures(features_per_case, 'departure', timeframe)
-    #case_active_at_window_end = calc_active_cases_at_window_end(case_arrivals, case_departures)
     case_lead_time = calc_average_lead_time(features_per_case, 'departure', timeframe)
     case_active = calc_active_cases(system_state, timeframe)
     active_servers = calc_active_servers(features_per_case, timeframe)
-
-
 
     # Combine all time series to a dataframe
     time_series_df = pd.concat([case_arrivals, case_active, case_lead_time, active_servers], axis=1)
@@ -322,7 +315,7 @@ def extract_first_increasing_sequence(nums):
     return sequence
 
 
-def calculate_resilience_measures(time_series, resilience_scenario):
+def calc_resilience_measures_actual(time_series, resilience_scenario):
 
     # Define the shock moment
     tol_level = resilience_scenario['tol_level']
@@ -729,7 +722,7 @@ def resilience_analysis_standard(resilience_scenario,
     return report
 
 
-def resilience_assessment(time_series, resilience_scenario):
+def calc_resilience_measures_estimated(time_series, resilience_scenario):
     # Define the shock moment
     shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
 
@@ -787,9 +780,10 @@ def main():
     time_series = create_time_series(event_log_df, system_state, resilience_scenario['windowing'])
     plot_time_series(time_series)
 
-    resilience_measures_actual = calculate_resilience_measures(time_series, resilience_scenario)
-    resilience_measures_estimated = resilience_assessment(time_series, resilience_scenario)
+    resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
+    resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
 
+    print()
 
 if __name__ == "__main__":
     main()
