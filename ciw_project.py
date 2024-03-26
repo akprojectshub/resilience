@@ -4,7 +4,15 @@ import random
 import networkx as nx
 import numpy as np
 import pandas as pd
-from packages.axillary_classes import IRAfields
+from packages.axillary_classes import IRAfields, ResilienceScenarioSets
+from main import model_adequacy_check, optimal_model_selection
+from statsmodels.tsa.api import VAR
+import itertools
+from packages.axillary_classes import Diagnostics
+from sklearn.metrics import r2_score
+from packages.utilities import get_opt_model
+from packages.impulse_response_analysis import get_irf_analysis, set_feature_impulse_shocks, rescale_response_values, rescale_response_values, get_resilience_measure, create_irf_report
+from scipy import stats
 
 
 def create_random_process_routing_matrix(num_nodes):
@@ -283,7 +291,7 @@ def create_time_series(event_log_df, system_state, windowing: int = 10):
 
     # Calculate time series for process features
     case_arrivals = calc_arrivals_or_departures(features_per_case, 'arrival', timeframe)
-    case_departures = calc_arrivals_or_departures(features_per_case, 'departure', timeframe)
+    #case_departures = calc_arrivals_or_departures(features_per_case, 'departure', timeframe)
     #case_active_at_window_end = calc_active_cases_at_window_end(case_arrivals, case_departures)
     case_lead_time = calc_average_lead_time(features_per_case, 'departure', timeframe)
     case_active = calc_active_cases(system_state, timeframe)
@@ -292,8 +300,8 @@ def create_time_series(event_log_df, system_state, windowing: int = 10):
 
 
     # Combine all time series to a dataframe
-    time_series_df = pd.concat([case_arrivals, case_active, case_departures, case_lead_time, active_servers], axis=1)
-    time_series_df.columns = ['case_arrivals', 'case_active', 'case_departures', 'case_lead_time', 'active_servers']
+    time_series_df = pd.concat([case_arrivals, case_active, case_lead_time, active_servers], axis=1)
+    time_series_df.columns = ['case_arrivals', 'case_active', 'case_lead_time', 'active_servers']
 
     return time_series_df
 
@@ -461,6 +469,7 @@ def set_resilience_scenario(option: str = 'no_disruption'):
                                'windowing': 10,
                                'tol_level': 0.5,
                                'disruption': option,
+                               ResilienceScenarioSets.kpi.value: "case_lead_time",
                                }
 
     elif option == 'disruption_in_resources':
@@ -476,6 +485,7 @@ def set_resilience_scenario(option: str = 'no_disruption'):
                                'windowing': 10,
                                'tol_level': 0.5,
                                'disruption': option,
+                               ResilienceScenarioSets.kpi.value: "case_lead_time",
                                }
     elif option == 'disruption_in_arrivals_and_resources':
         resilience_scenario = {'process_model': {'option': 'model_v0',
@@ -490,6 +500,7 @@ def set_resilience_scenario(option: str = 'no_disruption'):
                                'windowing': 10,
                                'tol_level': 0.5,
                                'disruption': option,
+                               ResilienceScenarioSets.kpi.value: "case_lead_time",
                                }
     else:
         resilience_scenario = {'process_model': {'option': 'model_v0',
@@ -502,6 +513,7 @@ def set_resilience_scenario(option: str = 'no_disruption'):
                                'windowing': 10,
                                'tol_level': 0.5,
                                'disruption': option,
+                               ResilienceScenarioSets.kpi.value: "case_lead_time",
                                }
 
     return resilience_scenario
@@ -561,9 +573,236 @@ def estimate_change_in_arrivals_on_disruption_site():
 
 
 
+def generate_feature_combinations(feature_names: list, only_base=True):
+
+
+    combinations = []
+    if only_base:
+        base_combination = [value for value in feature_names]
+        combinations = [base_combination]
+        # TODO: make sure that additional features are not considered???
+    else:
+        kpi_values = ['case_lead_time']
+        f_disr_values = [item for item in feature_names if item != kpi_values[0]]
+        f_add_values = []
+        for kpi_value in kpi_values:
+            for r in range(1, len(f_disr_values)+1):
+                for f_disr_combination in itertools.combinations(f_disr_values, r):
+                    for k in range(0, len(f_add_values)+1):
+                        for f_add_combination in itertools.combinations(f_add_values, k):
+                            combination = [kpi_value]
+                            combination.extend(list(f_disr_combination))
+                            combination.extend(list(f_add_combination))
+
+                            combinations.append(combination)
+
+    return combinations
+
+
+
+def warm_up_and_cool_down_detection(data, q_level):
+
+    # warm-up detection based on active cases
+    cut_value = np.quantile(data, q_level)
+    in_scope_windows = [idx for idx, val in enumerate(data['case_active']) if val > cut_value]
+    warm_up_cut_window = in_scope_windows[0]
+    # cool-down detection based on active cases
+    cool_down_cut_window = in_scope_windows[-1]
+    result = data[warm_up_cut_window:cool_down_cut_window]
+    return result
+
+
+
+def model_diagnostics(model_fitted, trend, percentile, model_id):
+    output = {}
+    # General info
+    # TODO: make sure we use all relevant information from the model_fitted object
+    #output[Diagnostics.log_name.value] = log_object.log_name
+    #output[Diagnostics.features_init_n.value] = len(log_object.metric_name_initial)
+    #output[Diagnostics.features_init_name.value] = str(log_object.metric_name_initial)
+    #output[Diagnostics.features_calc.value] = len(log_object.metric_name_calc)
+    #output[Diagnostics.features_calc_name.value] = str(log_object.metric_name_calc)
+    #output[Diagnostics.scenario.value] = str(log_object.resilience_scenario)
+    output[Diagnostics.model_id.value] = model_id
+    #output[Diagnostics.f_disruption.value] = str(list(log_object.resilience_scenario[ResilienceScenarioSets.f_disruptions.value]))
+    #output[Diagnostics.f_additional.value] = str(list(log_object.resilience_scenario[ResilienceScenarioSets.f_additionals.value]))
+    #output[Diagnostics.f_performance.value] = str(list(log_object.resilience_scenario[ResilienceScenarioSets.kpi.value]))
+    output[Diagnostics.features_model.value] = len(model_fitted.names)
+    output[Diagnostics.features_model_name.value] = ', '.join(str(x) for x in model_fitted.names)
+    #output[Diagnostics.kpi.value] = str(list(log_object.resilience_scenario[ResilienceScenarioSets.kpi.value]))
+    #output[Diagnostics.kpi.value] = log_object.kpi
+    # Model setting info
+    output[Diagnostics.observations.value] = model_fitted.nobs
+    #output[Diagnostics.window.value] = log_object.step_freq
+    output[Diagnostics.wucd.value] = percentile
+    output[Diagnostics.trend.value] = trend
+    output[Diagnostics.model_order.value] = model_fitted.k_ar
+    output[Diagnostics.aic.value] = model_fitted.aic
+    output[Diagnostics.aic.value] = model_fitted.bic
+    output[Diagnostics.hqic.value] = model_fitted.hqic
+    output[Diagnostics.fpe.value] = model_fitted.fpe
+
+    if model_fitted.k_ar > 0:
+        # Adequacy test
+        kpi_fit = model_fitted.fittedvalues
+        res = model_fitted.resid
+        kpi_v = kpi_fit + res
+        n = model_fitted.nobs
+        k = model_fitted.df_model
+        output[Diagnostics.R2.value] = round(r2_score(kpi_v, kpi_fit)*100, 2)
+        #output[Diagnostics.R2_adj.value] = round(1 - ((1 - r2_score(kpi_v, kpi_fit)) * (n - 1) / (n - k - 1)), 4) * 100
+        output[Diagnostics.is_stable.value] = model_fitted.is_stable()
+        test_whiteness = model_fitted.test_whiteness(model_fitted.k_ar + 1)
+        output[Diagnostics.is_white_noise.value] = test_whiteness.conclusion_str.split(': ')[-1]
+    else:
+        output[Diagnostics.R2.value] = 0
+        #output[Diagnostics.R2_adj.value] = 0
+        output[Diagnostics.is_stable.value] = 'na'
+        output[Diagnostics.is_white_noise.value] = 'na'
+
+    output[Diagnostics.model_accepted.value] = 'na'
+    output_df = pd.DataFrame(output, [0])
+
+    return output_df
+
+
+
+def get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario):
+
+    result_expected = pd.DataFrame()
+
+    kpi = 'case_lead_time'
+    kpi_index = opt_irf.model.names.index(kpi)
+
+    for feature_index, feature in enumerate(opt_irf.model.names):
+        if feature != kpi:
+            temp = pd.DataFrame()
+            for horizon_h, response_values in enumerate(opt_irf.irfs):
+                response_values_selected = response_values[kpi_index][feature_index]
+                selected_value_df = pd.DataFrame(response_values_selected, index=[feature], columns=[horizon_h])
+                temp = pd.concat([temp, selected_value_df], axis=1)
+            result_expected = pd.concat([result_expected, temp], axis=0)
+
+    # get standard errors
+    result_stderr = pd.DataFrame()
+    for feature_index, feature in enumerate(opt_irf.model.names):
+        if feature != kpi:
+            temp = pd.DataFrame()
+            for horizon_h, response_values in enumerate(opt_irf.stderr()):
+                response_values_selected = response_values[kpi_index][feature_index]
+                selected_value_df = pd.DataFrame(response_values_selected, index=[feature], columns=[horizon_h])
+                temp = pd.concat([temp, selected_value_df], axis=1)
+            result_stderr = pd.concat([result_stderr, temp], axis=0)
+
+
+    return result_expected, result_stderr
+
+
+def get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level):
+    kpi = resilience_scenario[ResilienceScenarioSets.kpi.value]
+    tol_deviation = tol_level * feature_impulse_shocks[kpi]
+    return tol_deviation
+
+
+def resilience_analysis_standard(resilience_scenario,
+                                 all_diagnostics,
+                                 all_models,
+                                 forecast_horizon: float = 0.5,
+                                 tol_level: float = 0.1):
+    # TODO: optimal choice for the forecast horizon?
+    # TODO: how to specify the tol_deviation?
+
+    opt_model = get_opt_model(all_diagnostics, all_models)
+    forecast_horizon_max = int(round(opt_model.nobs * forecast_horizon, 0))
+    opt_irf, ir_analysis_successful = get_irf_analysis(opt_model, forecast_horizon_max)
+
+    if ir_analysis_successful:
+        irf_values, irf_stderr = get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario)
+        feature_impulse_shocks = set_feature_impulse_shocks(opt_model)
+        irf_values_scaled = rescale_response_values(irf_values, feature_impulse_shocks)
+        irf_stderr_scaled = rescale_response_values(irf_stderr, feature_impulse_shocks)
+        tol_deviation = get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level)
+        resilience_measures = get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario)
+
+        # Extend report with upper values
+        q = stats.norm.ppf(1 - 0.05 / 2)
+        irf_values_scaled_upper = irf_values_scaled + q * irf_stderr_scaled
+        resilience_measures_upper = get_resilience_measure(irf_values_scaled_upper, tol_deviation, resilience_scenario)
+        scope_columns = ['time_to_impact',
+                         'time_to_recover',
+                         'recovery_time',
+                         'maximum_impact',
+                         'max_impact_moment',
+                         'cum_loss']
+        resilience_measures_upper = resilience_measures_upper[scope_columns]
+        resilience_measures_upper.columns = ['upper_' + col for col in resilience_measures_upper.columns]
+        resilience_measures = pd.merge(resilience_measures, resilience_measures_upper, left_index=True, right_index=True, how='left')
+
+        # Extend report with lower values
+        irf_values_scaled_lower = irf_values_scaled - q * irf_stderr_scaled
+        resilience_measures_lower = get_resilience_measure(irf_values_scaled_lower, tol_deviation, resilience_scenario)
+        resilience_measures_lower = resilience_measures_lower[scope_columns]
+        resilience_measures_lower.columns = ['lower_' + col for col in resilience_measures_lower.columns]
+        resilience_measures = pd.merge(resilience_measures, resilience_measures_lower, left_index=True, right_index=True, how='left')
+
+        report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
+
+    else:
+        resilience_measures = get_resilience_measure(None, 'failed', resilience_scenario)
+        report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
+
+    return report
+
+
+def resilience_assessment(time_series, resilience_scenario):
+    # Define the shock moment
+    shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
+
+    # Define data before and after the disruption
+    data_before_disruption = time_series.loc[:shock_index]
+
+    # Apply our approach to find optimal VAR model
+    percentiles = [0.01, 0.05, 0.1, 0.15, 0.2]
+    trends = ['n', 'c', 'ct']
+    only_base_feature = True
+    feature_names = ['case_arrivals', 'case_active', 'active_servers', 'case_lead_time']
+    all_diagnostics = pd.DataFrame()
+    all_models = []
+    model_id = 1
+
+    all_feature_combinations = generate_feature_combinations(feature_names, only_base=only_base_feature)
+    for percentile in percentiles:
+        data = warm_up_and_cool_down_detection(data_before_disruption, percentile)
+        for feature_combinations in all_feature_combinations:
+            data_selected = data[feature_combinations]
+            for trend in trends:
+                model_fitted = VAR(data_selected).fit(ic='aic', verbose=False, trend=trend)
+                model_id += 1
+                all_models.append([model_id, model_fitted, data_before_disruption])
+                diagnostics = model_diagnostics(model_fitted, trend, percentile, model_id)
+                all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
+
+
+    all_diagnostics, adequate_model_found = model_adequacy_check(all_diagnostics)
+
+    # Use obtained optimal model for IRAnalysis
+    irf_results = pd.DataFrame()
+    if adequate_model_found:
+        # Optimal model selection based on the AIC
+        all_diagnostics = optimal_model_selection(all_diagnostics)
+        # Default Impulse-Response Analysis
+        irf_results = resilience_analysis_standard(resilience_scenario, all_diagnostics, all_models)
+    else:
+        print(f"No adequate model found!")
+
+    return all_diagnostics,  irf_results
+
+
+
 def main():
 
-    resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
+    resilience_scenario = set_resilience_scenario(option='no_disruption')
+    #resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
     #resilience_scenario = set_resilience_scenario(option='disruption_in_resources')
     #resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals_and_resources')
 
@@ -571,13 +810,10 @@ def main():
     recs_all, system_state = simulate_network(network, resilience_scenario['arrivals']['max_sample_date'])
     event_log_df = create_event_log(recs_all)
     time_series = create_time_series(event_log_df, system_state, resilience_scenario['windowing'])
-
-    time_series.plot()
-    plt.show()
     plot_time_series(time_series)
 
-    resilience_measures = calculate_resilience_measures(time_series, resilience_scenario)
-    print(resilience_measures[['time_to_impact', 'recovery_time', 'maximum_impact', 'max_impact_moment', 'cum_loss']])
+    resilience_measures_actual = calculate_resilience_measures(time_series, resilience_scenario)
+    resilience_measures_estimated = resilience_assessment(time_series, resilience_scenario)
 
 
 if __name__ == "__main__":
