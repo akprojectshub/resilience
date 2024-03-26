@@ -684,8 +684,6 @@ def resilience_analysis_standard(resilience_scenario,
                                  all_models,
                                  forecast_horizon: float = 0.5,
                                  tol_level: float = 0.1):
-    # TODO: optimal choice for the forecast horizon?
-    # TODO: how to specify the tol_deviation?
 
     opt_model = get_opt_model(all_diagnostics, all_models)
     forecast_horizon_max = int(round(opt_model.nobs * forecast_horizon, 0))
@@ -729,7 +727,7 @@ def resilience_analysis_standard(resilience_scenario,
     return report
 
 
-def calc_resilience_measures_estimated(time_series, resilience_scenario):
+def fit_VAR_models(time_series, resilience_scenario):
     # Define the shock moment
     shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
 
@@ -757,6 +755,12 @@ def calc_resilience_measures_estimated(time_series, resilience_scenario):
                 diagnostics = model_diagnostics(model_fitted, trend, percentile, model_id)
                 all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
 
+    return all_models, all_diagnostics
+
+
+def calc_resilience_measures_estimated(time_series, resilience_scenario):
+
+    all_models, all_diagnostics = fit_VAR_models(time_series, resilience_scenario)
 
     all_diagnostics, adequate_model_found = model_adequacy_check(all_diagnostics)
 
@@ -770,14 +774,48 @@ def calc_resilience_measures_estimated(time_series, resilience_scenario):
     else:
         print(f"No adequate model found!")
 
-    return all_diagnostics,  irf_results
+    return irf_results
+
+
+def set_disruption_magnitude(time_series, resilience_scenario):
+
+    # Define the shock moment
+    shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
+
+    # Define data before and after the disruption
+    data_before_disruption = time_series.loc[:shock_index]
+    data_after_disruption = time_series.loc[shock_index+1:]
+    horizon_cut = min(int(resilience_scenario['forecast_horizon'] * len(data_before_disruption)), len(data_after_disruption))
+    data_after_disruption = data_after_disruption[:horizon_cut]
+
+    disruption_size_in_std = []
+    for disruption_feature in resilience_scenario['disruption']:
+        avg_before_disruption = data_before_disruption[disruption_feature].mean()
+        std_before_disruption = data_before_disruption[disruption_feature].std()
+        tol_deviation = std_before_disruption * resilience_scenario['tol_level']
+        lead_time_upper_threshold = avg_before_disruption + tol_deviation
+        deviation_periods_index = [i for i, v in enumerate(data_after_disruption[disruption_feature].values) if abs(v) > lead_time_upper_threshold]
+        if deviation_periods_index:
+            deviation_periods_value = [v for i, v in enumerate(data_after_disruption[disruption_feature].values) if
+                                       abs(v) > lead_time_upper_threshold]
+            deviation_period_index_relevant = extract_first_increasing_sequence(deviation_periods_index)
+            deviation_period_value_relevant = [deviation_periods_value[i] for i in deviation_period_index_relevant]
+            max_deviation_index, max_deviation_value = max(enumerate(deviation_period_value_relevant), key=lambda x: abs(x[1]))
+            deviation_in_std = max_deviation_value / std_before_disruption
+            disruption_size_in_std.append(deviation_in_std)
+        else:
+            disruption_size_in_std.append('na')
+
+    resilience_scenario['disruption_size'] = disruption_size_in_std
+
+    return resilience_scenario
 
 
 
 def main():
 
-    resilience_scenario = set_resilience_scenario(option='no_disruption')
-    #resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
+    #resilience_scenario = set_resilience_scenario(option='no_disruption')
+    resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
     #resilience_scenario = set_resilience_scenario(option='disruption_in_resources')
     #resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals_and_resources')
 
@@ -787,7 +825,11 @@ def main():
     time_series = create_time_series(event_log_df, system_state, resilience_scenario['windowing'])
     plot_time_series(time_series)
 
+
+
+    # TODO: tolerated deviation and disruption size must be aligned between actual and estimated calculations
     resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
+    resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
     resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
 
     print()
