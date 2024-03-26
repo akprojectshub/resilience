@@ -181,8 +181,8 @@ def set_ir_analysis_results(tol_deviation, feature, resilience_scenario, time_to
     return result_df
 
 
-def set_feature_impulse_shocks(opt_model):
-    feature_shocks = np.sqrt(np.diag(opt_model.sigma_u)) * 2
+def set_feature_impulse_shocks(opt_model, std_factor: int = 2):
+    feature_shocks = np.sqrt(np.diag(opt_model.sigma_u)) * std_factor
     feature_names = opt_model.names
     results = dict(zip(feature_names, feature_shocks))
     return results
