@@ -429,13 +429,7 @@ def create_network(resilience_scenario):
     dist_service_rate = [resilience_scenario['service_rate']] * num_nodes
 
     # Define disruption in the available resources through number of servers per node
-    #server_schedule = [[[2, 1500], [1, 1520], [2, 3000]]] * num_nodes
-    server_schedule = [[3, 1500], [1, 1520], [3, 3000]]
-
-    server_schedule_all = []
-    for i in range(num_nodes):
-        node_schedule = ciw.Schedule(schedule=server_schedule)
-        server_schedule_all.append(node_schedule)
+    server_schedule_all = [resilience_scenario['server_schedule'] for _ in range(num_nodes)]
 
     network = ciw.create_network(
         arrival_distributions=dist_arrival,
@@ -463,9 +457,10 @@ def set_resilience_scenario(option: str = 'no_disruption'):
                                             'endpoints': [1500, 1520, 2000],
                                             'max_sample_date': 3000},
                                'service_rate': ciw.dists.Exponential(rate=2.0),
+                               'server_schedule': 3,
                                'windowing': 10,
                                'tol_level': 0.5,
-                               'disruption': 'arrival',
+                               'disruption': option,
                                }
 
     elif option == 'disruption_in_resources':
@@ -474,10 +469,13 @@ def set_resilience_scenario(option: str = 'no_disruption'):
                                 'arrivals': {'rates': [1, 1, 1],
                                             'endpoints': [1500, 1520, 2000],
                                             'max_sample_date': 3000},
-                               'service_rate': TimeDependentServiceRate(),
+                               #'service_rate': TimeDependentServiceRate(),
+                               'service_rate': ciw.dists.Exponential(rate=2.0),
+                               'server_schedule': ciw.Schedule(schedule=[[3, 1500], [3, 1520], [3, 3000]]),
+
                                'windowing': 10,
                                'tol_level': 0.5,
-                               'disruption': 'arrival',
+                               'disruption': option,
                                }
     elif option == 'disruption_in_arrivals_and_resources':
         resilience_scenario = {'process_model': {'option': 'model_v0',
@@ -485,10 +483,13 @@ def set_resilience_scenario(option: str = 'no_disruption'):
                                 'arrivals': {'rates': [1, 5, 1],
                                             'endpoints': [1500, 1520, 2000],
                                             'max_sample_date': 3000},
-                               'service_rate': TimeDependentServiceRate(),
+                               #'service_rate': TimeDependentServiceRate(),
+                               'service_rate': ciw.dists.Exponential(rate=2.0),
+                               'server_schedule': ciw.Schedule(schedule=[[3, 1500], [1, 1520], [3, 3000]]),
+
                                'windowing': 10,
                                'tol_level': 0.5,
-                               'disruption': 'arrival',
+                               'disruption': option,
                                }
     else:
         resilience_scenario = {'process_model': {'option': 'model_v0',
@@ -497,9 +498,10 @@ def set_resilience_scenario(option: str = 'no_disruption'):
                                             'endpoints': [1500, 1520, 2000],
                                             'max_sample_date': 3000},
                                'service_rate': ciw.dists.Exponential(rate=2.0),
+                               'server_schedule': 3,
                                'windowing': 10,
                                'tol_level': 0.5,
-                               'disruption': 'arrival',
+                               'disruption': option,
                                }
 
     return resilience_scenario
