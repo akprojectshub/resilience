@@ -4,7 +4,7 @@ from pandas import Timestamp
 
 from packages.axillary_classes import IRAfields, ResilienceScenarioSets
 from packages.utilities import get_opt_model
-from scipy import stats
+from scipy import stats, integrate
 
 
 def create_irf_report(resilience_measures, all_diagnostics, tol_level):
@@ -146,7 +146,8 @@ def get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario
                 max_deviation_index, max_deviation_value = max(enumerate(response_values.values), key=lambda x: abs(x[1]))
                 max_impact = max_deviation_value
                 max_impact_moment = max_deviation_index
-                cum_loss = response_values[deviation_periods].cumsum().iloc[-1]
+                #cum_loss = response_values[deviation_periods].cumsum().iloc[-1] - tol_deviation * len(deviation_periods)
+                cum_loss = integrate.trapezoid((response_values[deviation_periods] - tol_deviation))
             else:
                 time_to_impact = 0
                 recovery_moment = 0
