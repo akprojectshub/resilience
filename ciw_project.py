@@ -17,6 +17,7 @@ import pprint
 from multiprocessing import Pool, freeze_support, RLock, cpu_count
 from timeit import default_timer
 from tqdm import tqdm
+from time import time
 
 def create_random_process_routing_matrix(num_nodes):
     upper_triangular_matrix = np.triu(np.random.rand(num_nodes, num_nodes), k=1)
@@ -976,35 +977,37 @@ def time_series_clean_up(time_series, option: str = 'drop'):
 
 
 def experiment(resilience_scenario):
+    try:
+        # DEFINE PROCESS NETWORK
+        network = create_network(resilience_scenario)
+        # SIMULATE PROCESS
+        recs_all, system_state = simulate_network(network, resilience_scenario['arrivals']['max_sample_date'])
+        # EXTRACT EVENT LOG FROM SIMULATED BEHAVIOR
+        event_log_df = create_event_log(recs_all)
+        # CREATE TIME SERIES THAT RECORD SYSTEM-LEVEL PROCESS BEHAVIOR
+        time_series = create_time_series(event_log_df, system_state, resilience_scenario['windowing'])
+        time_series = time_series_clean_up(time_series, option='interpolation_linear')
 
-    # DEFINE PROCESS NETWORK
-    network = create_network(resilience_scenario)
-    # SIMULATE PROCESS
-    recs_all, system_state = simulate_network(network, resilience_scenario['arrivals']['max_sample_date'])
-    # EXTRACT EVENT LOG FROM SIMULATED BEHAVIOR
-    event_log_df = create_event_log(recs_all)
-    # CREATE TIME SERIES THAT RECORD SYSTEM-LEVEL PROCESS BEHAVIOR
-    time_series = create_time_series(event_log_df, system_state, resilience_scenario['windowing'])
-    time_series = time_series_clean_up(time_series, option='interpolation_linear')
+        # PRINT TIME SERIES
+        shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
+        plot_time_series(time_series, shock_index)
 
-    # PRINT TIME SERIES
-    shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
-    plot_time_series(time_series, shock_index)
+        # CALCULATE ACTUAL RESILIENCE MEASURES
+        resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
 
-    # CALCULATE ACTUAL RESILIENCE MEASURES
-    resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
+        # ESTIMATE DISRUPTION MAGNITUDE
+        resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
 
-    # ESTIMATE DISRUPTION MAGNITUDE
-    resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
-
-    # CALCULATE ESTIMATED RESILIENCE MEASURES
-    resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
-    if not resilience_measures_estimated.empty:
-        combined_resilience_results = process_resilience_data(resilience_measures_actual, resilience_measures_estimated)
-        return combined_resilience_results
-    else:
+        # CALCULATE ESTIMATED RESILIENCE MEASURES
+        resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
+        if not resilience_measures_estimated.empty:
+            combined_resilience_results = process_resilience_data(resilience_measures_actual, resilience_measures_estimated)
+            return combined_resilience_results
+        else:
+            return None
+    except Exception as e:
+        print(f"Experiment failed: {e}")
         return None
-
 
 
 def main():
@@ -1049,6 +1052,20 @@ def multi_processing(num_cores=None, n_runs=100):
     results_aggregation(all_results)
     plot_estimations_as_hist(all_results)
 
+
+def format_time(seconds):
+    hours = int(seconds // 3600)
+    minutes = int((seconds % 3600) // 60)
+    seconds = int(seconds % 60)
+    return f"{hours} hours, {minutes} minutes, and {seconds} seconds"
+
+
+
 if __name__ == "__main__":
     #main()
-    multi_processing(num_cores=2, n_runs=10)
+    start_time = time()
+    multi_processing(num_cores=25, n_runs=1000)
+    end_time = time()
+    elapsed_time = end_time - start_time
+    formatted_time = format_time(elapsed_time)
+    print(f"Execution took {formatted_time}")
