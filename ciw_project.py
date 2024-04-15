@@ -729,14 +729,13 @@ def resilience_analysis_standard(resilience_scenario,
     forecast_horizon_max = int(round(opt_model.nobs * forecast_horizon, 0))
     opt_irf, ir_analysis_successful = get_irf_analysis(opt_model, forecast_horizon_max)
 
-    opt_irf.plot(impulse='case_arrivals', response="case_lead_time")
+    #opt_irf.plot(impulse='case_arrivals', response="case_lead_time")
     #opt_irf.plot(impulse='case_lead_time', response="case_lead_time")
 
     plt.show()
 
     data_before_disruption = get_opt_model_data_before(all_diagnostics, all_models)
     feature_impulse_shocks = dict(zip(data_before_disruption.columns, data_before_disruption.std()))
-    std_lead_time = feature_impulse_shocks['case_lead_time']
 
     if ir_analysis_successful:
         irf_values, irf_stderr = get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario)
@@ -856,17 +855,15 @@ def set_disruption_magnitude(time_series, resilience_scenario):
         tol_deviation = std_before_disruption * resilience_scenario['tol_level_act']
         lead_time_upper_threshold = avg_before_disruption + tol_deviation
 
-        deviation_periods_index = [i for i, v in enumerate(data_after_disruption[disruption_feature].values) if abs(v) > lead_time_upper_threshold]
+        deviation_periods_index = [i for i, v in enumerate(data_after_disruption[disruption_feature].values) if v > lead_time_upper_threshold]
         deviation_period_index_relevant = extract_first_increasing_sequence(deviation_periods_index)
         deviation_periods_value_relevant = [v for i, v in enumerate(data_after_disruption[disruption_feature].values) if i in deviation_period_index_relevant]
         if deviation_periods_value_relevant:
             _, max_deviation_value = max(enumerate(deviation_periods_value_relevant), key=lambda x: abs(x[1]))
             deviation_in_std = (max_deviation_value - avg_before_disruption) / std_before_disruption
             disruption_size_in_std.append(deviation_in_std)
-        else:
-            disruption_size_in_std.append('na')
 
-    resilience_scenario['disruption_size'] = disruption_size_in_std
+            resilience_scenario['disruption_size'] = disruption_size_in_std
 
     return resilience_scenario
 
@@ -928,15 +925,16 @@ def plot_estimations_as_hist(all_results):
 
     return None
 
-def results_aggregation(all_results):
+def results_aggregation(all_results, agg_focus: str = 'mean'):
 
     # print average values
     averages_df = all_results.groupby('estimate_type').agg({
-        'time_to_impact': 'mean',
-        'recovery_time': 'mean',
-        'maximum_impact': 'mean',
-        'cum_loss': 'mean'
+        'time_to_impact': agg_focus,
+        'recovery_time': agg_focus,
+        'maximum_impact': agg_focus,
+        'cum_loss': agg_focus
     })
+
     custom_order = ['as_is', 'upper', 'expected', 'lower']
     averages_df = averages_df.loc[custom_order]
 
@@ -975,37 +973,35 @@ def time_series_clean_up(time_series, option: str = 'drop'):
 
 
 def experiment(resilience_scenario):
-    #try:
-        # DEFINE PROCESS NETWORK
-        network = create_network(resilience_scenario)
-        # SIMULATE PROCESS
-        recs_all, system_state = simulate_network(network, resilience_scenario['arrivals']['max_sample_date'])
-        # EXTRACT EVENT LOG FROM SIMULATED BEHAVIOR
-        event_log_df = create_event_log(recs_all)
-        # CREATE TIME SERIES THAT RECORD SYSTEM-LEVEL PROCESS BEHAVIOR
-        time_series = create_time_series(event_log_df, system_state, resilience_scenario['windowing'])
-        time_series = time_series_clean_up(time_series, option='interpolation_linear')
+    # DEFINE PROCESS NETWORK
+    network = create_network(resilience_scenario)
+    # SIMULATE PROCESS
+    recs_all, system_state = simulate_network(network, resilience_scenario['arrivals']['max_sample_date'])
+    # EXTRACT EVENT LOG FROM SIMULATED BEHAVIOR
+    event_log_df = create_event_log(recs_all)
+    # CREATE TIME SERIES THAT RECORD SYSTEM-LEVEL PROCESS BEHAVIOR
+    time_series = create_time_series(event_log_df, system_state, resilience_scenario['windowing'])
+    time_series = time_series_clean_up(time_series, option='interpolation_linear')
 
-        # PRINT TIME SERIES
-        shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
-        plot_time_series(time_series, shock_index)
+    # PRINT TIME SERIES
+    shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
+    plot_time_series(time_series, shock_index)
 
-        # CALCULATE ACTUAL RESILIENCE MEASURES
-        resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
+    # CALCULATE ACTUAL RESILIENCE MEASURES
+    resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
 
-        # ESTIMATE DISRUPTION MAGNITUDE
-        resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
+    # ESTIMATE DISRUPTION MAGNITUDE
+    resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
+    if resilience_scenario['disruption_size'][0] == 'na':
+        return None
+    # CALCULATE ESTIMATED RESILIENCE MEASURES
+    resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
+    if not resilience_measures_estimated.empty:
+        combined_resilience_results = process_resilience_data(resilience_measures_actual, resilience_measures_estimated)
+        return combined_resilience_results
+    else:
+        return None
 
-        # CALCULATE ESTIMATED RESILIENCE MEASURES
-        resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
-        if not resilience_measures_estimated.empty:
-            combined_resilience_results = process_resilience_data(resilience_measures_actual, resilience_measures_estimated)
-            return combined_resilience_results
-        else:
-            return None
-    #except Exception as e:
-    #    print(f"Experiment failed: {e}")
-    #    return None
 
 
 def main():
@@ -1062,9 +1058,9 @@ def format_time(seconds):
 
 
 if __name__ == "__main__":
-    #main()
     start_time = time()
-    multi_processing(num_cores=25, n_runs=1000)
+    main()
+    #multi_processing(num_cores=25, n_runs=1000)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
