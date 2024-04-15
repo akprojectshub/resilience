@@ -14,7 +14,9 @@ from packages.utilities import get_opt_model, get_opt_model_data_before
 from packages.impulse_response_analysis import get_irf_analysis, set_feature_impulse_shocks, rescale_response_values, rescale_response_values, get_resilience_measure, create_irf_report
 from scipy import stats, integrate
 import pprint
-
+from multiprocessing import Pool, freeze_support, RLock, cpu_count
+from timeit import default_timer
+from tqdm import tqdm
 
 def create_random_process_routing_matrix(num_nodes):
     upper_triangular_matrix = np.triu(np.random.rand(num_nodes, num_nodes), k=1)
@@ -939,7 +941,7 @@ def results_aggregation(all_results):
     custom_order = ['as_is', 'upper', 'expected', 'lower']
     averages_df = averages_df.loc[custom_order]
 
-    averages_df.to_csv("simulation_results_aggregated.csv")
+    averages_df.to_csv("simulation_results_aggregated_avg.csv")
     print("Average values")
     print(averages_df)
 
@@ -953,15 +955,12 @@ def results_aggregation(all_results):
     std_df = std_df.loc[custom_order]
     print("Standard Deviation")
     print(std_df)
-
-    #
-
-
+    std_df.to_csv("simulation_results_aggregated_std.csv")
 
     return averages_df
 
+
 def time_series_clean_up(time_series, option: str = 'drop'):
-    initial_data_length = len(time_series)
     has_missing_values = time_series.isna().any(axis=1)
 
     if has_missing_values.any():
@@ -976,59 +975,80 @@ def time_series_clean_up(time_series, option: str = 'drop'):
     return time_series
 
 
+def experiment(resilience_scenario):
+
+    # DEFINE PROCESS NETWORK
+    network = create_network(resilience_scenario)
+    # SIMULATE PROCESS
+    recs_all, system_state = simulate_network(network, resilience_scenario['arrivals']['max_sample_date'])
+    # EXTRACT EVENT LOG FROM SIMULATED BEHAVIOR
+    event_log_df = create_event_log(recs_all)
+    # CREATE TIME SERIES THAT RECORD SYSTEM-LEVEL PROCESS BEHAVIOR
+    time_series = create_time_series(event_log_df, system_state, resilience_scenario['windowing'])
+    time_series = time_series_clean_up(time_series, option='interpolation_linear')
+
+    # PRINT TIME SERIES
+    shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
+    plot_time_series(time_series, shock_index)
+
+    # CALCULATE ACTUAL RESILIENCE MEASURES
+    resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
+
+    # ESTIMATE DISRUPTION MAGNITUDE
+    resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
+
+    # CALCULATE ESTIMATED RESILIENCE MEASURES
+    resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
+    if not resilience_measures_estimated.empty:
+        combined_resilience_results = process_resilience_data(resilience_measures_actual, resilience_measures_estimated)
+        return combined_resilience_results
+    else:
+        return None
+
+
+
 def main():
+    # resilience_scenario = set_resilience_scenario(option='no_disruption')
     resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
-    pprint.pprint(resilience_scenario)
+    # resilience_scenario = set_resilience_scenario(option='disruption_in_resources')
+    #pprint.pprint(resilience_scenario)
 
     all_results = pd.DataFrame()
-    failed_models = 0
-    disruption_sizes = []
-    avg_lead_time = []
+
     # RUN SEVERAL EXPERIMENTS
     for exp_id in range(1, 21):
         print(f"Experiment: {exp_id}")
         # DEFINE RESILIENCE SCENARIO
-        #resilience_scenario = set_resilience_scenario(option='no_disruption')
-        resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
-        #resilience_scenario = set_resilience_scenario(option='disruption_in_resources')
-
-        # DEFINE PROCESS NETWORK
-        network = create_network(resilience_scenario)
-        # SIMULATE PROCESS
-        recs_all, system_state = simulate_network(network, resilience_scenario['arrivals']['max_sample_date'])
-        # EXTRACT EVENT LOG FROM SIMULATED BEHAVIOR
-        event_log_df = create_event_log(recs_all)
-        # CREATE TIME SERIES THAT RECORD SYSTEM-LEVEL PROCESS BEHAVIOR
-        time_series = create_time_series(event_log_df, system_state, resilience_scenario['windowing'])
-        time_series = time_series_clean_up(time_series, option = 'interpolation_linear')
-        shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
-        plot_time_series(time_series, shock_index)
-
-        # CALCULATE ACTUAL RESILIENCE MEASURES
-        resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
-        resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
-
-        # CALCULATE ESTIMATED RESILIENCE MEASURES
-        resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
-
-        # TRACK A FEW PARAMETERS
-        disruption_sizes.append(resilience_scenario['disruption_size'])
-        avg_lead_time.append(time_series.case_lead_time.values.mean())
-        # SAVE CALCULATION RESULTS
-        if not resilience_measures_estimated.empty:
-            combined_resilience_results = process_resilience_data(resilience_measures_actual, resilience_measures_estimated)
-            all_results = pd.concat([all_results, combined_resilience_results], ignore_index=True)
-        else:
-            failed_models += 1
+        results = experiment(resilience_scenario)
+        all_results = pd.concat([all_results, results], ignore_index=True)
 
     # CALCULATE AGGREGATED RESILIENCE MEASURES
     results_aggregation(all_results)
     plot_estimations_as_hist(all_results)
 
-    print(f"The number of failed models: {failed_models}")
-    print(f"avg disruption size: {np.mean(disruption_sizes)}")
-    print(f"lead time avg: {np.mean(avg_lead_time)}, lead time std: {np.std(avg_lead_time)}")
 
+def multi_processing(num_cores=None, n_runs=100):
+    resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
+    all_results = pd.DataFrame()
+
+    # Multiprocessing setup
+    if num_cores is None:
+        num_cores = cpu_count()
+
+    # Create a list of arguments for each experiment
+    arguments = [resilience_scenario] * n_runs
+
+    freeze_support()  # for Windows support
+    tqdm.set_lock(RLock())  # for managing output contention
+
+    with Pool(num_cores, initializer=tqdm.set_lock, initargs=(tqdm.get_lock(),)) as p:
+        for result in tqdm(p.imap(experiment, arguments), desc="Running Experiments", total=len(arguments)):
+            if result is not None:
+                all_results = pd.concat([all_results, result], ignore_index=True)
+
+    results_aggregation(all_results)
+    plot_estimations_as_hist(all_results)
 
 if __name__ == "__main__":
-    main()
+    #main()
+    multi_processing(num_cores=2, n_runs=10)
