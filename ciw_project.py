@@ -18,6 +18,9 @@ from multiprocessing import Pool, freeze_support, RLock, cpu_count
 from timeit import default_timer
 from tqdm import tqdm
 from time import time
+import os
+from datetime import datetime
+
 
 def create_random_process_routing_matrix(num_nodes):
     upper_triangular_matrix = np.triu(np.random.rand(num_nodes, num_nodes), k=1)
@@ -903,7 +906,7 @@ def process_resilience_data(resilience_measures_actual, resilience_measures_esti
     return resilience_measures_combined
 
 
-def plot_estimations_as_hist(all_results):
+def plot_estimations_as_hist(all_results, folder_name):
 
     grouped_list = all_results.groupby('estimate_type').agg({
         'time_to_impact': list,
@@ -921,11 +924,13 @@ def plot_estimations_as_hist(all_results):
         plt.ylabel('Frequency')
         plt.title(f'Histogram of Average {col} by Estimate Type')
         plt.legend()
-        plt.show()
+        #plt.show()
+        plt.savefig(f"{folder_name}/experiment{col}_histogram.png")  # Save the figure
+        plt.close()  # Close the figure to release memory
 
     return None
 
-def results_aggregation(all_results, agg_focus: str = 'mean'):
+def results_aggregation(all_results, folder_name, agg_focus: str = 'mean'):
 
     # print average values
     averages_df = all_results.groupby('estimate_type').agg({
@@ -938,8 +943,8 @@ def results_aggregation(all_results, agg_focus: str = 'mean'):
     custom_order = ['as_is', 'upper', 'expected', 'lower']
     averages_df = averages_df.loc[custom_order]
 
-    averages_df.to_csv("simulation_results_aggregated_avg.csv")
-    print("Average values")
+    averages_df.to_csv(f"{folder_name}/results_aggregated_{agg_focus}.csv")
+    print(f"Aggregated {agg_focus} values")
     print(averages_df)
 
     # print standard deviations
@@ -952,7 +957,7 @@ def results_aggregation(all_results, agg_focus: str = 'mean'):
     std_df = std_df.loc[custom_order]
     print("Standard Deviation")
     print(std_df)
-    std_df.to_csv("simulation_results_aggregated_std.csv")
+    std_df.to_csv(f"{folder_name}/results_aggregated_std.csv")
 
     return averages_df
 
@@ -961,7 +966,7 @@ def time_series_clean_up(time_series, option: str = 'drop'):
     has_missing_values = time_series.isna().any(axis=1)
 
     if has_missing_values.any():
-        na_counts = time_series.isna().sum()
+        na_counts = time_series.isna().sum().sum()
 
         if option == 'interpolation_linear':
             time_series = time_series.interpolate(method="linear")
@@ -984,8 +989,8 @@ def experiment(resilience_scenario):
     time_series = time_series_clean_up(time_series, option='interpolation_linear')
 
     # PRINT TIME SERIES
-    shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
-    plot_time_series(time_series, shock_index)
+    #shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
+    #plot_time_series(time_series, shock_index)
 
     # CALCULATE ACTUAL RESILIENCE MEASURES
     resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
@@ -1003,6 +1008,22 @@ def experiment(resilience_scenario):
         return None
 
 
+def save_results(all_results):
+    # Get the current date and time
+    current_time = datetime.now()
+
+    # Format the current date and time to create a folder name
+    experiment_name = current_time.strftime("%Y%m%d_%H%M%S")
+    folder_name = f"output/simulations/{experiment_name}"
+
+
+    # Create the folder
+    os.makedirs(folder_name, exist_ok=True)
+    print(f"Folder '{folder_name}' created successfully.")
+
+    all_results.to_csv(f"{folder_name}/results.csv")
+
+    return folder_name
 
 def main():
     # resilience_scenario = set_resilience_scenario(option='no_disruption')
@@ -1013,16 +1034,17 @@ def main():
     all_results = pd.DataFrame()
 
     # RUN SEVERAL EXPERIMENTS
-    for exp_id in range(1, 21):
+    n_runs = 20
+    for exp_id in range(1, n_runs+1):
         print(f"Experiment: {exp_id}")
         # DEFINE RESILIENCE SCENARIO
         results = experiment(resilience_scenario)
         all_results = pd.concat([all_results, results], ignore_index=True)
 
     # CALCULATE AGGREGATED RESILIENCE MEASURES
-    all_results.to_csv("simulation_results.csv")
-    results_aggregation(all_results)
-    plot_estimations_as_hist(all_results)
+    folder_name = save_results(all_results)
+    results_aggregation(all_results, folder_name)
+    plot_estimations_as_hist(all_results, folder_name)
 
 
 def multi_processing(num_cores=None, n_runs=100):
@@ -1044,7 +1066,7 @@ def multi_processing(num_cores=None, n_runs=100):
             if result is not None:
                 all_results = pd.concat([all_results, result], ignore_index=True)
 
-    all_results.to_csv("simulation_results.csv")
+    save_results(all_results)
     results_aggregation(all_results)
     plot_estimations_as_hist(all_results)
 
@@ -1058,6 +1080,9 @@ def format_time(seconds):
 
 
 if __name__ == "__main__":
+    #all_results = pd.read_csv("simulation_results.csv")
+    #plot_estimations_as_hist(all_results)
+
     start_time = time()
     main()
     #multi_processing(num_cores=25, n_runs=1000)
