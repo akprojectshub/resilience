@@ -454,7 +454,7 @@ def plot_time_series(time_series, shock_moment = None):
         time_series[column].plot(ax=axes[i])
         axes[i].set_ylabel(column)
         if shock_moment is not None:
-            axes[i].axvline(x=shock_moment, color='r', linestyle='--')
+            axes[i].axvline(x=shock_moment+1, color='r', linestyle='--')
 
     plt.tight_layout()
     plt.show()
