@@ -35,8 +35,8 @@ def model_adequacy_check(all_diagnostics):
 def optimal_model_selection(all_diagnostics):
     all_diagnostics[Diagnostics.model_optimal.value] = 'no'
     scope = all_diagnostics[all_diagnostics[Diagnostics.model_accepted.value] == 'yes']
-    #optimal_model_index = scope.aic.idxmin()
-    optimal_model_index = scope.R2.idxmax()
+    optimal_model_index = scope.aic.idxmin()
+    #optimal_model_index = scope.R2.idxmax()
     all_diagnostics.loc[optimal_model_index, [Diagnostics.model_optimal.value]] = 'yes'
     #print(f"R2: {all_diagnostics.loc[optimal_model_index].R2}")
 
