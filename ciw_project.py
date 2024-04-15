@@ -977,7 +977,7 @@ def time_series_clean_up(time_series, option: str = 'drop'):
 
 
 def experiment(resilience_scenario):
-    try:
+    #try:
         # DEFINE PROCESS NETWORK
         network = create_network(resilience_scenario)
         # SIMULATE PROCESS
@@ -1005,9 +1005,9 @@ def experiment(resilience_scenario):
             return combined_resilience_results
         else:
             return None
-    except Exception as e:
-        print(f"Experiment failed: {e}")
-        return None
+    #except Exception as e:
+    #    print(f"Experiment failed: {e}")
+    #    return None
 
 
 def main():
