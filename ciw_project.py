@@ -1086,7 +1086,7 @@ def multi_processing(num_cores=None, n_runs=100):
 
     # Multiprocessing setup
     if num_cores is None:
-        num_cores = cpu_count()
+        num_cores = cpu_count() - 2
 
     # Create a list of arguments for each experiment
     arguments = [resilience_scenario] * n_runs
@@ -1118,7 +1118,8 @@ if __name__ == "__main__":
 
     start_time = time()
     #main()
-    multi_processing(num_cores=2, n_runs=10)
+    multi_processing(num_cores=4, n_runs=20)
+    #multi_processing(num_cores=30, n_runs=20000)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
