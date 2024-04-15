@@ -939,7 +939,36 @@ def process_resilience_data(resilience_measures_actual, resilience_measures_esti
     return resilience_measures_combined
 
 
+def plot_estimations_as_hist_agg(all_results, folder_name):
+
+    plot_cols = ['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']
+
+    all_results['est_category'] = all_results['estimate_type'].apply(lambda x: 'actually' if x == 'as_is' else 'estimated')
+
+    grouped_list = all_results.groupby('est_category').agg({
+        'time_to_impact': list,
+        'recovery_time': list,
+        'maximum_impact': list,
+        'cum_loss': list
+    })
+    for col in plot_cols:
+        plt.figure(figsize=(8, 6))
+        for estimate_type, data in grouped_list.iterrows():
+            plt.hist(data[col], alpha=0.5, label=estimate_type)
+        plt.xlabel(col)
+        plt.ylabel('Frequency')
+        plt.title(f'Histogram of Average {col} by Estimate Type')
+        plt.legend()
+        plt.show()
+        plt.savefig(f"{folder_name}/experiment{col}_histogram.png")  # Save the figure
+        plt.close()  # Close the figure to release memory
+
+    return None
+
+
 def plot_estimations_as_hist(all_results, folder_name):
+
+    plot_cols = ['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']
 
     grouped_list = all_results.groupby('estimate_type').agg({
         'time_to_impact': list,
@@ -947,7 +976,6 @@ def plot_estimations_as_hist(all_results, folder_name):
         'maximum_impact': list,
         'cum_loss': list
     })
-    plot_cols = ['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']
 
     for col in plot_cols:
         plt.figure(figsize=(8, 6))
@@ -1112,13 +1140,17 @@ def format_time(seconds):
 
 
 
+
+
 if __name__ == "__main__":
-    #all_results = pd.read_csv("simulation_results.csv")
-    #plot_estimations_as_hist(all_results)
+    #file_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240415_170819_10k_runs')
+    #all_results = pd.read_csv(os.path.join(file_name, 'results.csv'))
+    #plot_estimations_as_hist(all_results, file_name)
+    #plot_estimations_as_hist_agg(all_results, file_name)
 
     start_time = time()
-    #main()
-    multi_processing(num_cores=4, n_runs=20)
+    main()
+    #multi_processing(num_cores=4, n_runs=20)
     #multi_processing(num_cores=30, n_runs=20000)
     end_time = time()
     elapsed_time = end_time - start_time
