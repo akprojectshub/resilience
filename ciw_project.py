@@ -10,9 +10,10 @@ from statsmodels.tsa.api import VAR
 import itertools
 from packages.axillary_classes import Diagnostics
 from sklearn.metrics import r2_score
-from packages.utilities import get_opt_model, get_opt_model_data
+from packages.utilities import get_opt_model, get_opt_model_data_before
 from packages.impulse_response_analysis import get_irf_analysis, set_feature_impulse_shocks, rescale_response_values, rescale_response_values, get_resilience_measure, create_irf_report
 from scipy import stats, integrate
+import pprint
 
 
 def create_random_process_routing_matrix(num_nodes):
@@ -340,7 +341,7 @@ def extract_first_increasing_sequence(nums):
 def calc_resilience_measures_actual(time_series, resilience_scenario):
 
     # Define the shock moment
-    tol_level = resilience_scenario['tol_level']
+    tol_level = resilience_scenario['tol_level_act']
     shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
 
     # Define data before and after the disruption
@@ -356,20 +357,23 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
     #lead_time_upper_threshold = lead_time_avg_before_disruption + tol_deviation
 
     # Calculate resilience measure:
-    data_normalized = data_after_disruption.case_lead_time.values - lead_time_avg_before_disruption
-    deviation_periods_index = [i for i, v in enumerate(data_normalized) if v > tol_deviation]
+    data_centralized = data_after_disruption.case_lead_time.values - lead_time_avg_before_disruption
+    deviation_periods_index = [i for i, v in enumerate(data_centralized) if v > tol_deviation]
     if deviation_periods_index:
         deviation_period_index_relevant = extract_first_increasing_sequence(deviation_periods_index)
-        deviation_period_value_relevant = [data_normalized[i] for i in deviation_period_index_relevant]
+        deviation_period_value_relevant = [data_centralized[i] for i in deviation_period_index_relevant]
         #deviation_periods_value = [v for i, v in enumerate(date_normalized) if abs(v) > tol_deviation]
 
         time_to_impact = deviation_period_index_relevant[0]
         recovery_moment = deviation_period_index_relevant[-1]
-        recovery_time = recovery_moment - time_to_impact + 1
+        recovery_time = len(deviation_period_index_relevant)
         max_impact_moment, max_impact = max(enumerate(deviation_period_value_relevant), key=lambda x: abs(x[1]))
+        max_impact_moment = deviation_period_index_relevant[max_impact_moment]
         # Todo: check in the initial calculation of cum_loss if we account for the tolerated deviation
         # cum_loss = np.cumsum(deviation_period_value_relevant)[-1] - tol_deviation * len(deviation_period_value_relevant)
-        cum_loss = integrate.trapezoid((deviation_period_value_relevant - tol_deviation))
+        cum_loss = integrate.trapezoid(deviation_period_value_relevant-tol_deviation)
+        resilience_scenario['actual_response'] = deviation_period_value_relevant
+
     else:
         time_to_impact = 0
         recovery_moment = 0
@@ -403,13 +407,15 @@ def generate_process_model(resilience_scenario):
 
 
 
-def plot_time_series(time_series):
+def plot_time_series(time_series, shock_moment = None):
     fig, axes = plt.subplots(nrows=len(time_series.columns), ncols=1, figsize=(10, 8))
 
     # Plot each column in a separate subplot
     for i, column in enumerate(time_series.columns):
         time_series[column].plot(ax=axes[i])
         axes[i].set_ylabel(column)
+        if shock_moment is not None:
+            axes[i].axvline(x=shock_moment, color='r', linestyle='--')
 
     plt.tight_layout()
     plt.show()
@@ -493,13 +499,16 @@ def set_resilience_scenario(option: str = 'no_disruption'):
 
     if option == 'disruption_in_arrivals':
         resilience_scenario = {'process_model': 'zahoransky',
-                               'arrivals': {'rates': [0.3, 2, 0.3],  # or 0.4
-                                            'endpoints': [5000, 5015, 10000],
+                               'arrivals': {'rates': [0.3, 1.5, 0.3],  # or 0.4
+                                            'endpoints': [5000, 5020, 10000],
+                                            #'endpoints': [10000, 10010, 20000],
                                             'max_sample_date': 10000},
                                'service_rate': service_rate,
                                'server_schedule': 1,
                                'windowing': 30,
-                               'tol_level': 2,
+                               #'windowing': 80,
+                               'tol_level_act': 3,
+                               'tol_level_est': 0.1,
                                'disruption': ['case_arrivals'],
                                'disruption_size': ['na'],
                                'forecast_horizon': 0.1,
@@ -569,8 +578,8 @@ def estimate_tobe_and_asis_disruption(time_series, feature, resilience_scenario,
     return result_df
 
 
-def generate_feature_combinations(feature_names: list, must_feature: str = None, only_base=True):
-
+def generate_feature_combinations(feature_names: list, must_features: list = [], only_base=True):
+    target_order = ['case_arrivals', 'active_servers', 'case_active', 'case_lead_time']
 
     combinations = []
     if only_base:
@@ -588,8 +597,9 @@ def generate_feature_combinations(feature_names: list, must_feature: str = None,
                         combination = [kpi_values]
                         combination.extend(list(f_disr_combination))
                         combination.extend(list(f_add_combination))
-                        if must_feature in combination:
-                            combinations.append(combination)
+                        if all(element in combination for element in must_features):
+                            combination_reordered = [col for col in target_order if col in combination]
+                            combinations.append(combination_reordered)
 
     return combinations
 
@@ -704,36 +714,42 @@ def get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol
 
 def resilience_analysis_standard(resilience_scenario,
                                  all_diagnostics,
-                                 all_models,
-                                 forecast_horizon: float = 0.5,
-                                 tol_level: float = 0.1):
+                                 all_models):
+
     forecast_horizon = resilience_scenario['forecast_horizon']
+    tol_level = resilience_scenario['tol_level_est']
 
-    tol_level = resilience_scenario['tol_level']
     opt_model = get_opt_model(all_diagnostics, all_models)
-    data_before_disruption = get_opt_model_data(all_diagnostics, all_models)
-    feature_impulse_shocks = dict(zip(data_before_disruption.columns, data_before_disruption.std()))
-    std_lead_time = feature_impulse_shocks['case_lead_time']
-
+    #print(opt_model.summary())
     #feature_impulse_shocks = set_feature_impulse_shocks(opt_model, 1)
 
     forecast_horizon_max = int(round(opt_model.nobs * forecast_horizon, 0))
     opt_irf, ir_analysis_successful = get_irf_analysis(opt_model, forecast_horizon_max)
 
     opt_irf.plot(impulse='case_arrivals', response="case_lead_time")
+    #opt_irf.plot(impulse='case_lead_time', response="case_lead_time")
+
     plt.show()
+
+    data_before_disruption = get_opt_model_data_before(all_diagnostics, all_models)
+    feature_impulse_shocks = dict(zip(data_before_disruption.columns, data_before_disruption.std()))
+    std_lead_time = feature_impulse_shocks['case_lead_time']
 
     if ir_analysis_successful:
         irf_values, irf_stderr = get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario)
         tol_deviation = get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level)
+        # ERROR in the line below: TypeError: can't multiply sequence by non-int of type 'float'
         feature_impulse_shocks = {key: value * resilience_scenario['disruption_size'][0] for key, value in feature_impulse_shocks.items()}
-        feature_impulse_shocks = {key: value * std_lead_time for key, value in feature_impulse_shocks.items()}
+        # TODO: WIP check if this step needs to be omitted
+        #feature_impulse_shocks = {key: value * std_lead_time for key, value in feature_impulse_shocks.items()}
         irf_values_scaled = rescale_response_values(irf_values, feature_impulse_shocks)
         irf_stderr_scaled = rescale_response_values(irf_stderr, feature_impulse_shocks)
         resilience_measures = get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario)
 
+
+
         # Extend report with upper values
-        q = stats.norm.ppf(1 - 0.05 / 2)
+        q = stats.norm.ppf(1 - 0.01 / 2)
         irf_values_scaled_upper = irf_values_scaled + q * irf_stderr_scaled
         resilience_measures_upper = get_resilience_measure(irf_values_scaled_upper, tol_deviation, resilience_scenario)
         scope_columns = ['time_to_impact',
@@ -755,6 +771,11 @@ def resilience_analysis_standard(resilience_scenario,
 
         report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
 
+        resilience_scenario['estimated_response'] = {}
+        resilience_scenario['estimated_response']['upper'] = irf_values_scaled_upper
+        resilience_scenario['estimated_response']['expected'] = irf_values_scaled
+        resilience_scenario['estimated_response']['lower'] = resilience_measures_lower
+
     else:
         resilience_measures = get_resilience_measure(None, 'failed', resilience_scenario)
         report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
@@ -770,16 +791,17 @@ def fit_VAR_models(time_series, resilience_scenario):
     data_before_disruption = time_series.loc[:shock_index]
 
     # Apply our approach to find optimal VAR model
-    percentiles = [0.01, 0.05, 0.1, 0.15, 0.2]
+    #percentiles = [0.01, 0.05, 0.1, 0.15, 0.2]
+    percentiles = [0.0]
     trends = ['n', 'c', 'ct']
     only_base_feature = False
-    feature_names = ['case_arrivals', 'case_active', 'active_servers', 'case_lead_time']
+    feature_names = ['case_arrivals', 'case_active', 'case_lead_time'] #'active_servers',
     #feature_names = ['case_arrivals', 'case_lead_time']
     all_diagnostics = pd.DataFrame()
     all_models = []
     model_id = 1
 
-    all_feature_combinations = generate_feature_combinations(feature_names, must_feature='case_arrivals', only_base=only_base_feature)
+    all_feature_combinations = generate_feature_combinations(feature_names, must_features=['case_arrivals'], only_base=only_base_feature)
     for percentile in percentiles:
         data = warm_up_and_cool_down_detection(data_before_disruption, percentile)
         for feature_combinations in all_feature_combinations:
@@ -828,7 +850,7 @@ def set_disruption_magnitude(time_series, resilience_scenario):
     for disruption_feature in resilience_scenario['disruption']:
         avg_before_disruption = data_before_disruption[disruption_feature].mean()
         std_before_disruption = data_before_disruption[disruption_feature].std()
-        tol_deviation = std_before_disruption * resilience_scenario['tol_level']
+        tol_deviation = std_before_disruption * resilience_scenario['tol_level_act']
         lead_time_upper_threshold = avg_before_disruption + tol_deviation
 
         deviation_periods_index = [i for i, v in enumerate(data_after_disruption[disruption_feature].values) if abs(v) > lead_time_upper_threshold]
@@ -880,11 +902,34 @@ def process_resilience_data(resilience_measures_actual, resilience_measures_esti
 
     return resilience_measures_combined
 
+
+def plot_estimations_as_hist(all_results):
+
+    grouped_list = all_results.groupby('estimate_type').agg({
+        'time_to_impact': list,
+        'recovery_time': list,
+        'maximum_impact': list,
+        'cum_loss': list
+    })
+    plot_cols = ['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']
+
+    for col in plot_cols:
+        plt.figure(figsize=(8, 6))
+        for estimate_type, data in grouped_list.iterrows():
+            plt.hist(data[col], alpha=0.5, label=estimate_type)
+        plt.xlabel(col)
+        plt.ylabel('Frequency')
+        plt.title(f'Histogram of Average {col} by Estimate Type')
+        plt.legend()
+        plt.show()
+
+    return None
+
 def results_aggregation(all_results):
 
     all_results.to_csv("simulation_results.csv")
 
-
+    # print average values
     averages_df = all_results.groupby('estimate_type').agg({
         'time_to_impact': 'mean',
         'recovery_time': 'mean',
@@ -895,7 +940,23 @@ def results_aggregation(all_results):
     averages_df = averages_df.loc[custom_order]
 
     averages_df.to_csv("simulation_results_aggregated.csv")
+    print("Average values")
     print(averages_df)
+
+    # print standard deviations
+    std_df = all_results.groupby('estimate_type').agg({
+        'time_to_impact': 'std',
+        'recovery_time': 'std',
+        'maximum_impact': 'std',
+        'cum_loss': 'std'
+    })
+    std_df = std_df.loc[custom_order]
+    print("Standard Deviation")
+    print(std_df)
+
+    #
+
+
 
     return averages_df
 
@@ -904,48 +965,69 @@ def time_series_clean_up(time_series, option: str = 'drop'):
     has_missing_values = time_series.isna().any(axis=1)
 
     if has_missing_values.any():
+        na_counts = time_series.isna().sum()
 
         if option == 'interpolation_linear':
             time_series = time_series.interpolate(method="linear")
         else:
             time_series = time_series.dropna()
-        rows_dropped = initial_data_length - len(time_series)
-        print(f"Time series has {rows_dropped} missing values. Solution: {option} missing values")
+        print(f"Time series has {na_counts} missing values. Solution: {option} missing values")
 
     return time_series
 
 
 def main():
+    resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
+    pprint.pprint(resilience_scenario)
 
     all_results = pd.DataFrame()
     failed_models = 0
+    disruption_sizes = []
+    avg_lead_time = []
+    # RUN SEVERAL EXPERIMENTS
     for exp_id in range(1, 21):
         print(f"Experiment: {exp_id}")
+        # DEFINE RESILIENCE SCENARIO
         #resilience_scenario = set_resilience_scenario(option='no_disruption')
         resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
         #resilience_scenario = set_resilience_scenario(option='disruption_in_resources')
 
+        # DEFINE PROCESS NETWORK
         network = create_network(resilience_scenario)
+        # SIMULATE PROCESS
         recs_all, system_state = simulate_network(network, resilience_scenario['arrivals']['max_sample_date'])
+        # EXTRACT EVENT LOG FROM SIMULATED BEHAVIOR
         event_log_df = create_event_log(recs_all)
+        # CREATE TIME SERIES THAT RECORD SYSTEM-LEVEL PROCESS BEHAVIOR
         time_series = create_time_series(event_log_df, system_state, resilience_scenario['windowing'])
-
         time_series = time_series_clean_up(time_series, option = 'interpolation_linear')
+        shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
+        plot_time_series(time_series, shock_index)
 
-        plot_time_series(time_series)
-
+        # CALCULATE ACTUAL RESILIENCE MEASURES
         resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
         resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
+
+        # CALCULATE ESTIMATED RESILIENCE MEASURES
         resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
 
+        # TRACK A FEW PARAMETERS
+        disruption_sizes.append(resilience_scenario['disruption_size'])
+        avg_lead_time.append(time_series.case_lead_time.values.mean())
+        # SAVE CALCULATION RESULTS
         if not resilience_measures_estimated.empty:
             combined_resilience_results = process_resilience_data(resilience_measures_actual, resilience_measures_estimated)
             all_results = pd.concat([all_results, combined_resilience_results], ignore_index=True)
         else:
             failed_models += 1
-    print(f"The number of failed models: {failed_models}")
+
+    # CALCULATE AGGREGATED RESILIENCE MEASURES
     results_aggregation(all_results)
-    print(resilience_scenario)
+    plot_estimations_as_hist(all_results)
+
+    print(f"The number of failed models: {failed_models}")
+    print(f"avg disruption size: {np.mean(disruption_sizes)}")
+    print(f"lead time avg: {np.mean(avg_lead_time)}, lead time std: {np.std(avg_lead_time)}")
 
 
 if __name__ == "__main__":
