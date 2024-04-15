@@ -138,15 +138,12 @@ def get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario
                                             recovery_moment, recovery_time, max_impact, max_impact_moment, cum_loss)
     else:
         for feature, response_values in irf_values_scaled.iterrows():
-            deviation_periods = [i for i, v in enumerate(response_values.values) if abs(v) > tol_deviation]
+            deviation_periods = [i for i, v in enumerate(response_values.values) if v > tol_deviation]
             if deviation_periods:
                 time_to_impact = deviation_periods[0]
                 recovery_moment = deviation_periods[-1]
-                recovery_time = recovery_moment - time_to_impact + 1
-                max_deviation_index, max_deviation_value = max(enumerate(response_values.values), key=lambda x: abs(x[1]))
-                max_impact = max_deviation_value
-                max_impact_moment = max_deviation_index
-                #cum_loss = response_values[deviation_periods].cumsum().iloc[-1] - tol_deviation * len(deviation_periods)
+                recovery_time = len(deviation_periods)
+                max_impact_moment, max_impact = max(enumerate(response_values.values), key=lambda x: abs(x[1]))
                 cum_loss = integrate.trapezoid((response_values[deviation_periods] - tol_deviation))
             else:
                 time_to_impact = 0
