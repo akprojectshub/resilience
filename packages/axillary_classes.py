@@ -79,7 +79,7 @@ class IRAfields(Enum):
 
     tol_deviation = 'tol_deviation'
     tol_level = 'tol_level'
-
+    feature_avg_value = 'avg_value'
     time_to_impact = 'time_to_impact'
     time_to_recovery = 'time_to_recover'
     recovery_time = 'recovery_time'
