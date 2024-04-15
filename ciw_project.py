@@ -829,11 +829,11 @@ def fit_VAR_models(time_series, resilience_scenario):
     data_before_disruption = time_series.loc[:shock_index]
 
     # Apply our approach to find optimal VAR model
-    #percentiles = [0.01, 0.05, 0.1, 0.15, 0.2]
-    percentiles = [0.0]
+    percentiles = [0.01, 0.05, 0.1, 0.15, 0.2]
+    #percentiles = [0.0]
     trends = ['n', 'c', 'ct']
     only_base_feature = False
-    feature_names = ['case_arrivals', 'case_active', 'case_lead_time'] #'active_servers',
+    feature_names = ['case_arrivals', 'case_active', 'active_servers', 'case_lead_time']
     #feature_names = ['case_arrivals', 'case_lead_time']
     all_diagnostics = pd.DataFrame()
     all_models = []
