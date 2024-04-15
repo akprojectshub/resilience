@@ -930,8 +930,6 @@ def plot_estimations_as_hist(all_results):
 
 def results_aggregation(all_results):
 
-    all_results.to_csv("simulation_results.csv")
-
     # print average values
     averages_df = all_results.groupby('estimate_type').agg({
         'time_to_impact': 'mean',
@@ -1026,6 +1024,7 @@ def main():
         all_results = pd.concat([all_results, results], ignore_index=True)
 
     # CALCULATE AGGREGATED RESILIENCE MEASURES
+    all_results.to_csv("simulation_results.csv")
     results_aggregation(all_results)
     plot_estimations_as_hist(all_results)
 
@@ -1049,6 +1048,7 @@ def multi_processing(num_cores=None, n_runs=100):
             if result is not None:
                 all_results = pd.concat([all_results, result], ignore_index=True)
 
+    all_results.to_csv("simulation_results.csv")
     results_aggregation(all_results)
     plot_estimations_as_hist(all_results)
 
