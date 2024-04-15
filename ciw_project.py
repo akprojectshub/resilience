@@ -306,6 +306,42 @@ def calc_active_servers(data, timeframe):
     return active_servers
 
 
+def add_current_activity_executed(event_log_df):
+    event_logs_grouped = event_log_df.groupby('CustomerID')
+
+    # extract key data per customer id
+    data_record = []
+    for customer_id, group in event_logs_grouped:
+        group['calc_activity_executed'] = [1] + group['Destination'][:-1].values.tolist()
+        data_record.append(group)
+
+    # Concatenate the list of modified groups back into a single DataFrame
+    event_log_df_ext = pd.concat(data_record)
+
+    return event_log_df_ext
+
+
+def calculate_average_utilization(event_log_df, timeframe):
+
+    # Add column with the name of the currently executed activity for each event
+    event_log_df_ext = add_current_activity_executed(event_log_df)
+
+    # Define groupping based on the timeframe
+    groupping = pd.cut(event_log_df_ext['ServiceEndTime'], bins=timeframe)
+    # Sum up service time for each period and server/activity
+    event_log_df_ext_grouped = event_log_df_ext.groupby([groupping, "calc_activity_executed"]).agg({'ServiceTime': 'sum'})
+    # Define all values by the duration of the period to can utilization as a ration
+    event_log_df_ext_grouped = event_log_df_ext_grouped / timeframe.step
+    # Calculate average utilization for each period
+    average_utilization = event_log_df_ext_grouped.groupby("ServiceEndTime").mean()*100
+
+    average_utilization.index =  range(1, len(timeframe) )
+    new_column_names = {'ServiceTime': 'active_servers'}
+    event_log_df_ext_grouped = average_utilization.rename(columns=new_column_names)
+
+    return average_utilization
+
+
 def create_time_series(event_log_df, system_state, windowing: int = 10):
 
     # Extract relevant time info per case
@@ -318,7 +354,8 @@ def create_time_series(event_log_df, system_state, windowing: int = 10):
     case_arrivals = calc_arrivals_or_departures(features_per_case, 'arrival', timeframe)
     case_lead_time = calc_average_lead_time(features_per_case, 'departure', timeframe)
     case_active = calc_active_cases(system_state, timeframe)
-    active_servers = calc_active_servers(features_per_case, timeframe)
+    #active_servers = calc_active_servers(features_per_case, timeframe)
+    active_servers = calculate_average_utilization(event_log_df, timeframe)
 
     # Combine all time series to a dataframe
     time_series_df = pd.concat([case_arrivals, case_active, case_lead_time, active_servers], axis=1)
