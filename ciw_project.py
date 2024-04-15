@@ -221,7 +221,6 @@ def create_event_log(event_records):
 
 def extract_case_features(event_logs):
     event_logs_grouped = event_logs.groupby('CustomerID')
-
     # extract key data per customer id
     data_record = []
     for customer_id, group in event_logs_grouped:
@@ -408,9 +407,6 @@ def generate_process_model(resilience_scenario):
     routing_matrix = define_routing_matrix(resilience_scenario, model_option)
 
     return routing_matrix
-
-
-
 
 
 def plot_time_series(time_series, shock_moment = None):
