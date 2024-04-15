@@ -1066,9 +1066,9 @@ def multi_processing(num_cores=None, n_runs=100):
             if result is not None:
                 all_results = pd.concat([all_results, result], ignore_index=True)
 
-    save_results(all_results)
-    results_aggregation(all_results)
-    plot_estimations_as_hist(all_results)
+    folder_name = save_results(all_results)
+    results_aggregation(all_results, folder_name)
+    plot_estimations_as_hist(all_results, folder_name)
 
 
 def format_time(seconds):
@@ -1084,8 +1084,8 @@ if __name__ == "__main__":
     #plot_estimations_as_hist(all_results)
 
     start_time = time()
-    main()
-    #multi_processing(num_cores=25, n_runs=1000)
+    #main()
+    multi_processing(num_cores=2, n_runs=10)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
