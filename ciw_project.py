@@ -1174,7 +1174,7 @@ def multi_processing(num_cores=None, n_runs=100):
 
     with Pool(num_cores, initializer=tqdm.set_lock, initargs=(tqdm.get_lock(),)) as p:
         for result in tqdm(p.imap(run_experiment, arguments), desc="Running Experiments", total=len(arguments)):
-            results['experiment_id'] = len(all_results) / len(results) + 1
+            result['experiment_id'] = len(all_results) / len(result) + 1
             all_results = pd.concat([all_results, result], ignore_index=True)
 
     folder_name = save_results(all_results)
@@ -1201,9 +1201,9 @@ if __name__ == "__main__":
     #plot_estimations_as_hist_agg(all_results, file_name)
 
     start_time = time()
-    main()
+    #main()
     #multi_processing(num_cores=4, n_runs=20)
-    #multi_processing(num_cores=30, n_runs=10000)
+    multi_processing(num_cores=30, n_runs=10000)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
