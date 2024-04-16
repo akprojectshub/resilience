@@ -1088,7 +1088,7 @@ def save_results(all_results):
 
     return folder_name
 
-def main():
+def main(n_runs: int = 20):
     # resilience_scenario = set_resilience_scenario(option='no_disruption')
     resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
     # resilience_scenario = set_resilience_scenario(option='disruption_in_resources')
@@ -1097,11 +1097,11 @@ def main():
     all_results = pd.DataFrame()
 
     # RUN SEVERAL EXPERIMENTS
-    n_runs = 20
     for exp_id in range(1, n_runs+1):
         print(f"Experiment: {exp_id}")
         # DEFINE RESILIENCE SCENARIO
-        results = experiment(resilience_scenario)
+        results = run_experiment(resilience_scenario)
+        print()
         all_results = pd.concat([all_results, results], ignore_index=True)
 
     # CALCULATE AGGREGATED RESILIENCE MEASURES
