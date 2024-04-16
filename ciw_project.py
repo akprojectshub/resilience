@@ -961,14 +961,16 @@ def plot_estimations_as_hist_agg(all_results, folder_name):
         plt.ylabel('Frequency')
         plt.title(f'Histogram of Average {col} by Estimate Type')
         plt.legend()
-        plt.show()
-        plt.savefig(f"{folder_name}/experiment{col}_histogram.png")  # Save the figure
+        if plot:
+            plt.show()
+        if save:
+            plt.savefig(f"{folder_name}/experiment_{col}_histogram.png")
         plt.close()  # Close the figure to release memory
 
     return None
 
 
-def plot_estimations_as_hist(all_results, folder_name):
+def plot_estimations_as_hist(all_results, folder_name, plot: bool=False, save: bool=True):
 
     plot_cols = ['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']
 
@@ -987,8 +989,10 @@ def plot_estimations_as_hist(all_results, folder_name):
         plt.ylabel('Frequency')
         plt.title(f'Histogram of Average {col} by Estimate Type')
         plt.legend()
-        plt.show()
-        plt.savefig(f"{folder_name}/experiment{col}_histogram.png")  # Save the figure
+        if plot:
+            plt.show()
+        if save:
+            plt.savefig(f"{folder_name}/experiment_{col}_histogram.png")  # Save the figure
         plt.close()  # Close the figure to release memory
 
     return None
