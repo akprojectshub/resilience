@@ -517,8 +517,8 @@ class TimeDependentServiceRate(ciw.dists.Distribution):
 def set_resilience_scenario(option: str = 'no_disruption'):
 
     service_rate = [
-        ciw.dists.Deterministic(value=0.1),
-        #ciw.dists.Lognormal(mean=0.2, sd=0.4),
+        #ciw.dists.Deterministic(value=0.1),
+        ciw.dists.Lognormal(mean=0.2, sd=0.4),
         ciw.dists.Normal(mean=0.5, sd=0.1),
         ciw.dists.Normal(mean=0.6, sd=0.15),
         ciw.dists.Gamma(shape=0.9, scale=0.7),
@@ -531,8 +531,8 @@ def set_resilience_scenario(option: str = 'no_disruption'):
         ciw.dists.Lognormal(mean=0.07, sd=0.3),
         ciw.dists.Normal(mean=0.8, sd=0.3),
         ciw.dists.Lognormal(mean=1.3, sd=0.4),
-        ciw.dists.Deterministic(value=0.1),
-        #ciw.dists.Normal(mean=1.0, sd=0.4),
+        #ciw.dists.Deterministic(value=0.1),
+        ciw.dists.Normal(mean=1.0, sd=0.4),
         ciw.dists.Normal(mean=0.8, sd=0.3)]
 
 
