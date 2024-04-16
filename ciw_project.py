@@ -1040,6 +1040,19 @@ def time_series_clean_up(time_series, option: str = 'drop'):
     return time_series
 
 
+def run_experiment(resilience_scenario):
+    max_runs = 20
+    run = 1
+    while run <= max_runs:
+        result = experiment(resilience_scenario)
+        run += 1
+        if result is not None:
+            if run > 1:
+                print(f"Results achieved after {run} runs")
+            return result
+
+
+
 def experiment(resilience_scenario):
     # DEFINE PROCESS NETWORK
     network = create_network(resilience_scenario)
@@ -1125,7 +1138,7 @@ def multi_processing(num_cores=None, n_runs=100):
     tqdm.set_lock(RLock())  # for managing output contention
 
     with Pool(num_cores, initializer=tqdm.set_lock, initargs=(tqdm.get_lock(),)) as p:
-        for result in tqdm(p.imap(experiment, arguments), desc="Running Experiments", total=len(arguments)):
+        for result in tqdm(p.imap(run_experiment, arguments), desc="Running Experiments", total=len(arguments)):
             if result is not None:
                 all_results = pd.concat([all_results, result], ignore_index=True)
 
