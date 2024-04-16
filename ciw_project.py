@@ -397,7 +397,6 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
     lead_time_avg_before_disruption = data_before_disruption.case_lead_time.mean()
     lead_time_std_before_disruption = data_before_disruption.case_lead_time.std()
     tol_deviation = lead_time_std_before_disruption * tol_level #+ lead_time_avg_before_disruption
-    #lead_time_upper_threshold = lead_time_avg_before_disruption + tol_deviation
 
     # Calculate resilience measure:
     data_centralized = data_after_disruption.case_lead_time.values - lead_time_avg_before_disruption
@@ -405,17 +404,12 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
     if deviation_periods_index:
         deviation_period_index_relevant = extract_first_increasing_sequence(deviation_periods_index)
         deviation_period_value_relevant = [data_centralized[i] for i in deviation_period_index_relevant]
-        #deviation_periods_value = [v for i, v in enumerate(date_normalized) if abs(v) > tol_deviation]
-
         time_to_impact = deviation_period_index_relevant[0]
         recovery_moment = deviation_period_index_relevant[-1]
         recovery_time = len(deviation_period_index_relevant)
-        max_impact_moment, max_impact = max(enumerate(deviation_period_value_relevant), key=lambda x: abs(x[1]))
+        max_impact_moment, max_impact = max(enumerate(deviation_period_value_relevant), key=lambda x: x[1])
         max_impact_moment = deviation_period_index_relevant[max_impact_moment]
-        # Todo: check in the initial calculation of cum_loss if we account for the tolerated deviation
-        # cum_loss = np.cumsum(deviation_period_value_relevant)[-1] - tol_deviation * len(deviation_period_value_relevant)
         cum_loss = integrate.trapezoid(deviation_period_value_relevant-tol_deviation)
-        resilience_scenario['actual_response'] = deviation_period_value_relevant
 
     else:
         time_to_impact = 0
@@ -1054,8 +1048,8 @@ def time_series_clean_up(time_series, option: str = 'drop'):
 
 def run_experiment(resilience_scenario):
     max_runs = 20
-    run = 1
-    while run <= max_runs:
+    run = 0
+    while run < max_runs:
         result = experiment(resilience_scenario)
         run += 1
         if result is not None:
@@ -1112,6 +1106,35 @@ def save_results(all_results):
 
     return folder_name
 
+def result_analysis_hits(results, folder_name):
+
+    output = {
+        'time_to_impact': [],
+        'recovery_time': [],
+        'maximum_impact': [],
+        'cum_loss': []
+    }
+
+    grouped_results = results.groupby('experiment_id')
+    for group_id, grouped_data in grouped_results:
+        print(grouped_data)
+        for measure in output.keys():
+            # Extract upper, lower, and as_is values for the current column
+            upper_value = results.loc[(results['estimate_type'] == 'upper'), measure].values[0]
+            lower_value = results.loc[(results['estimate_type'] == 'lower'), measure].values[0]
+            as_is_value = results.loc[(results['estimate_type'] == 'as_is'), measure].values[0]
+
+            # Check if as_is value falls within the upper and lower bounds
+            is_within_range = 1 if lower_value <= as_is_value <= upper_value else 0
+            output[measure].append(is_within_range)
+
+    output_df = pd.DataFrame(output)
+    output_df_report = output_df.sum() / len(output_df)
+    output_df_report.to_csv(f"{folder_name}/results_aggregated_hits.csv")
+
+    return None
+
+
 def main(n_runs: int = 20):
     # resilience_scenario = set_resilience_scenario(option='no_disruption')
     resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
@@ -1125,11 +1148,12 @@ def main(n_runs: int = 20):
         print(f"Experiment: {exp_id}")
         # DEFINE RESILIENCE SCENARIO
         results = run_experiment(resilience_scenario)
-        print()
+        results['experiment_id'] = len(all_results) / len(results) + 1
         all_results = pd.concat([all_results, results], ignore_index=True)
 
     # CALCULATE AGGREGATED RESILIENCE MEASURES
     folder_name = save_results(all_results)
+    result_analysis_hits(all_results, folder_name)
     results_aggregation(all_results, folder_name)
     plot_estimations_as_hist(all_results, folder_name)
 
@@ -1150,11 +1174,12 @@ def multi_processing(num_cores=None, n_runs=100):
 
     with Pool(num_cores, initializer=tqdm.set_lock, initargs=(tqdm.get_lock(),)) as p:
         for result in tqdm(p.imap(run_experiment, arguments), desc="Running Experiments", total=len(arguments)):
-            if result is not None:
-                all_results = pd.concat([all_results, result], ignore_index=True)
+            results['experiment_id'] = len(all_results) / len(results) + 1
+            all_results = pd.concat([all_results, result], ignore_index=True)
 
     folder_name = save_results(all_results)
     results_aggregation(all_results, folder_name)
+    result_analysis_hits(all_results, folder_name)
     plot_estimations_as_hist(all_results, folder_name)
 
 
@@ -1178,7 +1203,7 @@ if __name__ == "__main__":
     start_time = time()
     main()
     #multi_processing(num_cores=4, n_runs=20)
-    #multi_processing(num_cores=30, n_runs=20000)
+    #multi_processing(num_cores=30, n_runs=10000)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
