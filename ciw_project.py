@@ -384,11 +384,12 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
 
     # Define the shock moment
     tol_level = resilience_scenario['tol_level_act']
-    shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
+    shock_index = resilience_scenario['shock_index']
+
 
     # Define data before and after the disruption
-    data_before_disruption = time_series.loc[:shock_index]
-    data_after_disruption = time_series.loc[shock_index+1:]
+    data_before_disruption = time_series.loc[:shock_index-1]
+    data_after_disruption = time_series.loc[shock_index:]
     horizon_cut = min(int(resilience_scenario['forecast_horizon'] * len(data_before_disruption)), len(data_after_disruption))
     data_after_disruption = data_after_disruption[:horizon_cut]
 
@@ -454,7 +455,7 @@ def plot_time_series(time_series, shock_moment = None):
         time_series[column].plot(ax=axes[i])
         axes[i].set_ylabel(column)
         if shock_moment is not None:
-            axes[i].axvline(x=shock_moment+1, color='r', linestyle='--')
+            axes[i].axvline(x=shock_moment, color='r', linestyle='--')
 
     plt.tight_layout()
     plt.show()
@@ -587,16 +588,21 @@ def set_resilience_scenario(option: str = 'no_disruption'):
                                ResilienceScenarioSets.kpi.value: ["case_lead_time"],
                                }
 
+
+    shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing'] + 1
+    resilience_scenario['shock_index'] = shock_index
+
     return resilience_scenario
 
 
 def estimate_tobe_and_asis_disruption(time_series, feature, resilience_scenario, rate):
     # Define the shock moment
-    shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
+    shock_index = resilience_scenario['shock_index']
+
 
     # Define data before and after the disruption
-    data_before_disruption = time_series.loc[:shock_index]
-    data_after_disruption = time_series.loc[shock_index+1:]
+    data_before_disruption = time_series.loc[:shock_index-1]
+    data_after_disruption = time_series.loc[shock_index:]
 
     feature_mean = data_before_disruption[feature].mean()
     feature_std = data_before_disruption[feature].std()
@@ -825,10 +831,11 @@ def resilience_analysis_standard(resilience_scenario,
 
 def fit_VAR_models(time_series, resilience_scenario):
     # Define the shock moment
-    shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
+    shock_index = resilience_scenario['shock_index']
+
 
     # Define data before and after the disruption
-    data_before_disruption = time_series.loc[:shock_index]
+    data_before_disruption = time_series.loc[:shock_index-1]
 
     # Apply our approach to find optimal VAR model
     percentiles = [0.01, 0.05, 0.1, 0.15, 0.2]
@@ -878,11 +885,12 @@ def calc_resilience_measures_estimated(time_series, resilience_scenario):
 def set_disruption_magnitude(time_series, resilience_scenario):
 
     # Define the shock moment
-    shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
+    shock_index = resilience_scenario['shock_index']
+
 
     # Define data before and after the disruption
-    data_before_disruption = time_series.loc[:shock_index]
-    data_after_disruption = time_series.loc[shock_index+1:]
+    data_before_disruption = time_series.loc[:shock_index-1]
+    data_after_disruption = time_series.loc[shock_index:]
     horizon_cut = min(int(resilience_scenario['forecast_horizon'] * len(data_before_disruption)), len(data_after_disruption))
     data_after_disruption = data_after_disruption[:horizon_cut]
 
@@ -941,7 +949,7 @@ def process_resilience_data(resilience_measures_actual, resilience_measures_esti
     return resilience_measures_combined
 
 
-def plot_estimations_as_hist_agg(all_results, folder_name):
+def plot_estimations_as_hist_agg(all_results, folder_name, plot: bool=False, save: bool=True):
 
     plot_cols = ['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']
 
@@ -1069,8 +1077,7 @@ def experiment(resilience_scenario):
     time_series = time_series_clean_up(time_series, option='interpolation_linear')
 
     # PRINT TIME SERIES
-    #shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing']
-    #plot_time_series(time_series, shock_index)
+    plot_time_series(time_series, resilience_scenario['shock_index'])
 
     # CALCULATE ACTUAL RESILIENCE MEASURES
     resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
@@ -1162,9 +1169,10 @@ def format_time(seconds):
 
 
 if __name__ == "__main__":
-    #file_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240415_170819_10k_runs')
+    #file_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240415_225908_50k')
     #all_results = pd.read_csv(os.path.join(file_name, 'results.csv'))
-    #plot_estimations_as_hist(all_results, file_name)
+
+    #plot_estimations_as_hist(all_results, file_name, plot=True, save=False)
     #plot_estimations_as_hist_agg(all_results, file_name)
 
     start_time = time()
