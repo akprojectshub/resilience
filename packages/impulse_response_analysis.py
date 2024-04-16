@@ -83,47 +83,6 @@ def rescale_response_values(irf_values, shocks):
     return irf_values_scaled
 
 
-
-def get_resilience_measure_new(irf_values_scaled, tol_deviation, resilience_scenario):
-    result_df_all = pd.DataFrame()
-
-    for feature, response_values in irf_values_scaled.iterrows():
-        deviation_periods = [i for i, v in enumerate(response_values.values) if abs(v) > tol_deviation]
-        if deviation_periods:
-            time_to_impact = deviation_periods[0]
-            recovery_moment = deviation_periods[-1]
-            recovery_time = recovery_moment - time_to_impact + 1
-            max_deviation_index, max_deviation_value = max(enumerate(response_values.values), key=lambda x: abs(x[1]))
-            max_impact = max_deviation_value
-            max_impact_moment = max_deviation_index
-            cum_loss = response_values[deviation_periods].cumsum().iloc[-1]
-        else:
-            time_to_impact = 0
-            recovery_moment = 0
-            recovery_time = 0
-            max_impact = 0
-            max_impact_moment = 0
-            cum_loss = 0
-
-        result = {}
-        result[IRAfields.tol_deviation.value] = tol_deviation
-        if isinstance(feature, str) or isinstance(feature, Timestamp):
-            result[IRAfields.feature_impulse.value] = str(feature)
-        else:
-            result[IRAfields.feature_impulse.value] = str(feature[1])
-            result[IRAfields.feature_impulse_moment.value] = str(feature[0])
-        result[IRAfields.feature_response.value] = list(resilience_scenario[ResilienceScenarioSets.kpi.value])[0]
-        result[IRAfields.time_to_impact.value] = time_to_impact
-        result[IRAfields.time_to_recovery.value] = recovery_moment
-        result[IRAfields.recovery_time.value] = recovery_time
-        result[IRAfields.max_impact.value] = max_impact
-        result[IRAfields.max_impact_moment.value] = max_impact_moment
-        result[IRAfields.cum_loss.value] = cum_loss
-        result_df = pd.DataFrame(result, index=[feature])
-        result_df_all = pd.concat([result_df_all, result_df], ignore_index=False)
-
-    return result_df_all
-
 def get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario):
     result_df_all = pd.DataFrame()
 
