@@ -1117,13 +1117,11 @@ def result_analysis_hits(results, folder_name):
 
     grouped_results = results.groupby('experiment_id')
     for group_id, grouped_data in grouped_results:
-        print(grouped_data)
         for measure in output.keys():
             # Extract upper, lower, and as_is values for the current column
-            upper_value = results.loc[(results['estimate_type'] == 'upper'), measure].values[0]
-            lower_value = results.loc[(results['estimate_type'] == 'lower'), measure].values[0]
-            as_is_value = results.loc[(results['estimate_type'] == 'as_is'), measure].values[0]
-
+            upper_value = grouped_data.loc[(results['estimate_type'] == 'upper'), measure].values[0]
+            lower_value = grouped_data.loc[(results['estimate_type'] == 'lower'), measure].values[0]
+            as_is_value = grouped_data.loc[(results['estimate_type'] == 'as_is'), measure].values[0]
             # Check if as_is value falls within the upper and lower bounds
             is_within_range = 1 if lower_value <= as_is_value <= upper_value else 0
             output[measure].append(is_within_range)
