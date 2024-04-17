@@ -20,6 +20,7 @@ from tqdm import tqdm
 from time import time
 import os
 from datetime import datetime
+from scipy.stats import gaussian_kde
 
 
 def create_random_process_routing_matrix(num_nodes):
@@ -999,7 +1000,7 @@ def plot_estimations_as_hist(all_results, folder_name, plot: bool=False, save: b
 
     return None
 
-def results_aggregation(all_results, folder_name, agg_focus: str = 'mean'):
+def results_aggregation_avg_std(all_results, folder_name, agg_focus: str = 'mean'):
 
     # print average values
     averages_df = all_results.groupby('estimate_type').agg({
@@ -1106,7 +1107,7 @@ def save_results(all_results):
 
     return folder_name
 
-def result_analysis_hits(results, folder_name):
+def calc_CI_hits(results, folder_name):
 
     output = {
         'time_to_impact': [],
@@ -1127,8 +1128,222 @@ def result_analysis_hits(results, folder_name):
             output[measure].append(is_within_range)
 
     output_df = pd.DataFrame(output)
-    output_df_report = output_df.sum() / len(output_df)
-    output_df_report.to_csv(f"{folder_name}/results_aggregated_hits.csv")
+    output_df_report = round(output_df.sum() / len(output_df) * 100, 2)
+    output_df = pd.DataFrame(output_df_report).T
+    output_df.index = ['CI_hits']
+    #output_df.to_csv(f"{folder_name}/results_aggregated_hits.csv")
+
+    return output_df
+
+
+def calculate_confidence_interval(data, confidence_level=0.95):
+    """
+    Calculate the confidence interval for a sample data array.
+
+    Parameters:
+        data (array-like): The sample data.
+        confidence_level (float, optional): The desired confidence level (default is 0.95).
+
+    Returns:
+        tuple: A tuple containing the lower and upper bounds of the confidence interval.
+    """
+    mean = np.mean(data)
+    std_error = stats.sem(data)
+    margin_of_error = std_error * stats.t.ppf((1 + confidence_level) / 2, len(data) - 1)
+    confidence_interval = (mean - margin_of_error, mean + margin_of_error)
+    return confidence_interval
+
+
+def calculate_relative_overlap(interval_actual, interval_est):
+    start_act, end_act = interval_actual
+    start_est, end_est = interval_est
+
+    overlap_start = max(start_act, start_est)
+    overlap_end = min(end_act, end_est)
+
+    overlap_length = max(0, overlap_end - overlap_start)
+    actual_length = end_act - start_act
+
+    if actual_length == 0:
+        return 0
+
+    return round((overlap_length / actual_length) * 100, 2)
+
+
+def dist_coverage_by_interval(data, interval):
+    # Convert data to numpy array
+    data = np.array(data)
+
+    # Create a kernel density estimation (KDE) from the data
+    try:
+        kde = gaussian_kde(data)
+
+        # Calculate the cumulative distribution function (CDF) of the KDE
+        cdf = lambda x: kde.integrate_box_1d(-np.inf, x)
+
+        # Unpack the interval tuple
+        interval_start, interval_end = interval
+
+        # Calculate the probability of the interval using the CDF
+        prob_interval = cdf(interval_end) - cdf(interval_start)
+        result = round(prob_interval * 100, 2)
+    except:
+        result = 0
+
+    return result
+
+
+
+def get_hist_and_CI(results):
+    measures = ['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']
+    measure_types = ['lower', 'expected', 'upper', 'as_is']
+
+    # Initialize the output dictionary
+    output_hist = {measure: {measure_type: [] for measure_type in measure_types} for measure in measures}
+
+    # Group datata and extract values
+    grouped_results = results.groupby('experiment_id')
+    for group_id, grouped_data in grouped_results:
+        for measure in output_hist.keys():
+            for type in measure_types:
+                value = grouped_data.loc[(results['estimate_type'] == type), measure].values[0]
+                output_hist[measure][type].append(value)
+
+    # Caclculate confidence interval
+    output_CI = {measure: {measure_type: [] for measure_type in measure_types} for measure in measures}
+    for measure in output_CI.keys():
+        for type in measure_types:
+            CI = calculate_confidence_interval(output_hist[measure][type], confidence_level=0.95)
+            output_CI[measure][type] = CI
+
+    return output_hist, output_CI
+
+def calc_CI_overlap(output_CI):
+    output_CI_overlap = {key: [] for key in output_CI.keys()}
+    for measure in output_CI_overlap.keys():
+        est_master_CI = (output_CI[measure]['lower'][0], output_CI[measure]['upper'][1])
+        act_master_CI = output_CI[measure]['as_is']
+        output_CI_overlap[measure] = calculate_relative_overlap(act_master_CI, est_master_CI)
+
+    # Save master CI overlap results
+    output_CI_overlap_df = pd.DataFrame(output_CI_overlap, index=['CI_overlap'] )
+    #output_CI_overlap_df.to_csv(f"{folder_name}/results_aggregated_master_CI_overlap.csv", index=True)
+
+    return output_CI_overlap_df
+
+
+def calc_CI_dist_coverage(output_hist, output_CI):
+    output_CI_dist_coverage = {key: [] for key in output_hist.keys()}
+
+    for measure in output_hist.keys():
+        est_master_CI = (output_CI[measure]['lower'][0], output_CI[measure]['upper'][1])
+        ratio = dist_coverage_by_interval(output_hist[measure]['as_is'], est_master_CI)
+        output_CI_dist_coverage[measure] = ratio
+    output_CI_dist_coverage_df = pd.DataFrame(output_CI_dist_coverage, index=['CI_dist_coverage'] )
+    #output_CI_dist_coverage_df.to_csv(f"{folder_name}/results_aggregated_master_CI_dist_coverage.csv", index=True)
+
+    return output_CI_dist_coverage_df
+
+
+def resutls_aggregation(results, folder_name):
+
+    output_hist, output_CI = get_hist_and_CI(results)
+
+    # TODO: remove outliers from hist and get new CI
+
+    # MEASURE: Get master CI overlap ration for each measure
+    output_agg_CI_overlap_df = calc_CI_overlap(output_CI)
+
+    # MEASURE: CI coverage of the distribution
+    output_agg_CI_dist_coverage_df = calc_CI_dist_coverage(output_hist, output_CI)
+
+    # MEASURE: count how many times CI covers the actual values
+    output_CI_hits_df = calc_CI_hits(results, folder_name)
+
+    combined_df = pd.concat([output_agg_CI_overlap_df, output_agg_CI_dist_coverage_df, output_CI_hits_df])
+
+    combined_df.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
+
+
+    # TODO: prepare plots with histograms and boxplot for each measure and two types of CI
+    # fig, axs = plt.subplots(1, len(measures), figsize=(12, 6), sharey=True)
+    #
+    # for i, measure in enumerate(measures):
+    #     # Step 3: Create Boxplot
+    #     data = output_hist[measure]['as_is']
+    #     CI = (output_CI[measure]['lower'][0], output_CI[measure]['upper'][1])
+    #     ax = axs[i]
+    #     ax.boxplot(data)
+    #     ax.plot([1, 1], CI, marker='_', markersize=16, color='red')  # Plot CI as a line
+    #
+    #     #axs[i].plot(1, CI[-1], marker='^', markersize=12, color='red', label='Upper bound')
+    #     #axs[i].plot(1, CI[0], marker='v', markersize=12, color='red', label='Lower bound')
+    #
+    #     # Optional: Add labels and legend
+    #     ax.set_xlabel('Values')
+    #     ax.set_title(f"{measure}")
+    #
+    # # Set common labels
+    # fig.text(0.5, 0.04, 'Frequency', ha='center')
+    # fig.text(0.04, 0.5, 'Values', va='center', rotation='vertical')
+    # fig.suptitle('Boxplots and master CI for each measure')
+    # #plt.legend()
+    #
+    # # Show plot
+    # plt.tight_layout()
+    # plt.show()
+    #
+    #
+    #
+    #
+    #
+    #
+    # # Plot as_is histograms and estimated master CI
+    # for measure in measures:
+    #     # Step 3: Create Histogram
+    #     data = output_hist[measure]['as_is']
+    #     #plt.hist(data, bins=30, density=True, alpha=0.5, color='blue', edgecolor='black')
+    #     #CI = (output_CI[measure]['lower'][0], output_CI[measure]['upper'][1])
+    #     #plt.axvline(CI[0], color='red', linestyle='--', label='Lower bound')
+    #     #plt.axvline(CI[-1], color='red', linestyle='--', label='Upper bound')
+    #
+    #     # Plot confidence interval markers
+    #     plt.boxplot(data)
+    #     plt.plot(1, CI[0], marker='o', markersize=8, color='red', label='Lower Bound of CI')
+    #     plt.plot(1, CI[-1], marker='o', markersize=8, color='red', label='Upper Bound of CI')
+    #
+    #     # Optional: Add labels and legend
+    #     plt.xlabel('Values')
+    #     plt.ylabel('Frequency')
+    #     plt.title(f"Histogram and master CI for {measure} ")
+    #     plt.legend()
+    #
+    #     # Show plot
+    #     plt.show()
+    #
+    #
+    #
+    # # Plot histograms for each main key
+    # color_coding = {'lower': 'red', 'expected': 'green', 'upper': 'yellow'}
+    #
+    # for main_key, sub_data in output_CI.items():
+    #     plt.figure()
+    #     plt.hist(sub_data['as_is'], bins=30, alpha=0.7, label='as_is', color='blue')
+    #
+    #     # Plot vertical lines for other subkeys
+    #     for subkey, values in sub_data.items():
+    #         if subkey == 'as_is':
+    #             plt.hist(output_hist[main_key][subkey], bins=30, density=True, alpha=0.5, color='blue', edgecolor='black')
+    #         else:
+    #             plt.axvline(x=values[0], linestyle='--', color=color_coding[subkey], label=subkey + '_lower')
+    #             plt.axvline(x=values[1], linestyle='--', color=color_coding[subkey], label=subkey + '_upper')
+    #
+    #     plt.xlabel('Value')
+    #     plt.ylabel('Frequency')
+    #     plt.title(f'Histogram for as-is {main_key} vs. all bounds')
+    #     plt.legend()
+    #     plt.show()
+
 
     return None
 
@@ -1151,8 +1366,8 @@ def main(n_runs: int = 20):
 
     # CALCULATE AGGREGATED RESILIENCE MEASURES
     folder_name = save_results(all_results)
-    result_analysis_hits(all_results, folder_name)
-    results_aggregation(all_results, folder_name)
+    resutls_aggregation(all_results, folder_name)
+    #results_aggregation_avg_std(all_results, folder_name)
     plot_estimations_as_hist(all_results, folder_name)
 
 
@@ -1176,8 +1391,8 @@ def multi_processing(num_cores=None, n_runs=100):
             all_results = pd.concat([all_results, result], ignore_index=True)
 
     folder_name = save_results(all_results)
-    results_aggregation(all_results, folder_name)
-    result_analysis_hits(all_results, folder_name)
+    #results_aggregation_avg_std(all_results, folder_name)
+    calc_CI_hits(all_results, folder_name)
     plot_estimations_as_hist(all_results, folder_name)
 
 
@@ -1199,9 +1414,9 @@ if __name__ == "__main__":
     #plot_estimations_as_hist_agg(all_results, file_name)
 
     start_time = time()
-    #main()
+    #main(n_runs=5)
     #multi_processing(num_cores=4, n_runs=20)
-    multi_processing(num_cores=30, n_runs=10000)
+    multi_processing(num_cores=28, n_runs=10000)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
