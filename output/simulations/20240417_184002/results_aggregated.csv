@@ -1,0 +1,4 @@
+,time_to_impact,recovery_time,maximum_impact,cum_loss
+CI_overlap,0.0,100.0,0.0,0.0
+CI_dist_coverage,0.23,62.72,0.63,28.66
+CI_hits,7.4,74.63,0.27,41.74
