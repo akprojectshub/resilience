@@ -1072,7 +1072,7 @@ def experiment(resilience_scenario):
     time_series = time_series_clean_up(time_series, option='interpolation_linear')
 
     # PRINT TIME SERIES
-    plot_time_series(time_series, resilience_scenario['shock_index'])
+    #plot_time_series(time_series, resilience_scenario['shock_index'])
 
     # CALCULATE ACTUAL RESILIENCE MEASURES
     resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
@@ -1194,7 +1194,7 @@ def dist_coverage_by_interval(data, interval):
 
 
 
-def get_hist_and_CI(results):
+def get_hist_and_CI(results, remove_outliers: bool = False):
     measures = ['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']
     measure_types = ['lower', 'expected', 'upper', 'as_is']
 
@@ -1213,7 +1213,11 @@ def get_hist_and_CI(results):
     output_CI = {measure: {measure_type: [] for measure_type in measure_types} for measure in measures}
     for measure in output_CI.keys():
         for type in measure_types:
-            CI = calculate_confidence_interval(output_hist[measure][type], confidence_level=0.95)
+            if type == "as_is" and remove_outliers:
+                output_hist_filtered = remove_outliers_from_data(output_hist[measure][type])
+                CI = calculate_confidence_interval(output_hist_filtered, confidence_level=0.95)
+            else:
+                CI = calculate_confidence_interval(output_hist[measure][type], confidence_level=0.95)
             output_CI[measure][type] = CI
 
     return output_hist, output_CI
@@ -1226,7 +1230,7 @@ def calc_CI_overlap(output_CI):
         output_CI_overlap[measure] = calculate_relative_overlap(act_master_CI, est_master_CI)
 
     # Save master CI overlap results
-    output_CI_overlap_df = pd.DataFrame(output_CI_overlap, index=['CI_overlap'] )
+    output_CI_overlap_df = pd.DataFrame(output_CI_overlap, index=['IntervalOverlap'] )
     #output_CI_overlap_df.to_csv(f"{folder_name}/results_aggregated_master_CI_overlap.csv", index=True)
 
     return output_CI_overlap_df
@@ -1239,111 +1243,196 @@ def calc_CI_dist_coverage(output_hist, output_CI):
         est_master_CI = (output_CI[measure]['lower'][0], output_CI[measure]['upper'][1])
         ratio = dist_coverage_by_interval(output_hist[measure]['as_is'], est_master_CI)
         output_CI_dist_coverage[measure] = ratio
-    output_CI_dist_coverage_df = pd.DataFrame(output_CI_dist_coverage, index=['CI_dist_coverage'] )
+    output_CI_dist_coverage_df = pd.DataFrame(output_CI_dist_coverage, index=['DistCover'] )
     #output_CI_dist_coverage_df.to_csv(f"{folder_name}/results_aggregated_master_CI_dist_coverage.csv", index=True)
 
     return output_CI_dist_coverage_df
 
 
+def boxplot_with_master_CI(output_hist, output_CI, plot: bool=False, save: bool=True):
+    measures = [['time_to_impact', 'recovery_time'], ['maximum_impact', 'cum_loss']]
+
+    for i, measure_group in enumerate(measures):
+        fig, axs = plt.subplots(1, len(measure_group), figsize=(12, 6), sharey=True)
+        for j, measure in enumerate(measure_group):
+            data = output_hist[measure]['as_is']
+            CI = (output_CI[measure]['lower'][0], output_CI[measure]['upper'][1])
+            ax = axs[j]
+            ax.boxplot(data)
+            ax.plot([1, 1], CI, marker='_', markersize=16, color='red')  # Plot CI as a line
+            ax.set_title(f"{measure}")
+        # Set common labels
+        fig.text(0.01, 0.5, 'Values', va='center', rotation='vertical')
+        fig.suptitle('Boxplots and master CI')
+        plt.tight_layout()
+        if plot:
+            plt.show()
+        if save:
+            plt.savefig(f"{folder_name}/boxplot_master_CI_{i}.png")  # Save the figure
+        plt.close()
+
+    return None
+
+
+def histogram_with_master_CI(output_hist, output_CI, plot: bool=False, save: bool=True):
+    measures = [['time_to_impact', 'recovery_time'], ['maximum_impact', 'cum_loss']]
+
+    for i, measure_group in enumerate(measures):
+        fig, axs = plt.subplots(1, len(measure_group), figsize=(12, 6), sharey=True)
+        for j, measure in enumerate(measure_group):
+            data = output_hist[measure]['as_is']
+            CI_lower = output_CI[measure]['lower'][0]
+            CI_upper = output_CI[measure]['upper'][1]
+            ax = axs[j]
+            ax.hist(data, bins=20, color='skyblue', edgecolor='black')  # Plot histogram
+            ax.axvline(x=CI_lower, color='red', linestyle='--')  # Plot lower CI line
+            ax.axvline(x=CI_upper, color='red', linestyle='--')  # Plot upper CI line
+            ax.set_title(f"{measure}")
+        # Set common labels
+        fig.text(0.00, 0.5, 'Friquency', va='center', rotation='vertical')
+        fig.suptitle('Histograms with master CI lines')
+        plt.tight_layout()
+        if plot:
+            plt.show()
+        if save:
+            plt.savefig(f"{folder_name}/histogram_master_CI_{i}.png")  # Save the figure
+        plt.close()
+
+    return None
+
+def histogram_with_minor_CI(output_hist, output_CI, plot: bool = False, save: bool = True):
+
+    # Plot histograms for each main key
+    color_coding = {'lower': 'red', 'expected': 'green', 'upper': 'black'}
+
+    for main_key, sub_data in output_CI.items():
+        plt.figure()
+        plt.hist(sub_data['as_is'], bins=30, alpha=0.7, label='as_is', color='blue')
+
+        # Plot vertical lines for other subkeys
+        for subkey, values in sub_data.items():
+            if subkey == 'as_is':
+                plt.hist(output_hist[main_key][subkey], bins=30, density=True, alpha=0.5, color='blue', edgecolor='black')
+            else:
+                plt.axvline(x=values[0], linestyle='--', color=color_coding[subkey], label=subkey + '_lower')
+                plt.axvline(x=values[1], linestyle='--', color=color_coding[subkey], label=subkey + '_upper')
+
+        plt.xlabel('Value')
+        plt.ylabel('Frequency')
+        plt.title(f'Histogram for as-is {main_key} vs. all bounds')
+        plt.legend()
+        if plot:
+            plt.show()
+        if save:
+            plt.savefig(f"{folder_name}/histogram_CI_{main_key}.png")  # Save the figure
+        plt.close()
+
+    return None
+
+
+def remove_outliers_from_data(data, method='iqr', factor=1.5):
+    """
+    Remove outliers from a list of numbers using different techniques.
+
+    Parameters:
+    - data (list): The data sample containing numeric values.
+    - method (str): The method used to identify and remove outliers.
+                    Options are 'iqr' (Interquartile Range), 'std' (Standard Deviation),
+                    or 'mad' (Median Absolute Deviation).
+                    Default is 'iqr'.
+    - factor (float): The multiplier to adjust the threshold for outlier detection.
+                      Used with 'iqr' method for adjusting the IQR range,
+                      with 'std' method for adjusting the standard deviation threshold,
+                      and with 'mad' method for adjusting the MAD threshold.
+                      Default is 1.5.
+
+    Returns:
+    - list: The data sample with outliers removed.
+    """
+    if method == 'iqr':
+        q1 = np.percentile(data, 25)
+        q3 = np.percentile(data, 75)
+        iqr = q3 - q1
+        lower_bound = q1 - factor * iqr
+        upper_bound = q3 + factor * iqr
+        return [x for x in data if x >= lower_bound and x <= upper_bound]
+    elif method == 'std':
+        mean = np.mean(data)
+        std_dev = np.std(data)
+        lower_bound = mean - factor * std_dev
+        upper_bound = mean + factor * std_dev
+        return [x for x in data if x >= lower_bound and x <= upper_bound]
+    elif method == 'mad':
+        median = np.median(data)
+        mad = np.median(np.abs(data - median))
+        lower_bound = median - factor * mad
+        upper_bound = median + factor * mad
+        return [x for x in data if x >= lower_bound and x <= upper_bound]
+    else:
+        raise ValueError("Invalid method. Choose 'iqr', 'std', or 'mad'.")
+
+
+def calc_agg_point_deviation(all_results):
+    agg_focus = ['mean', 'median']
+    measure_types = ['upper', 'expected', 'lower']
+
+    df = pd.DataFrame()
+    for focus in agg_focus:
+        averages_df = all_results.groupby('estimate_type').agg({
+            'time_to_impact': focus,
+            'recovery_time': focus,
+            'maximum_impact': focus,
+            'cum_loss': focus
+        })
+        for measure_type in measure_types:
+            deviation = round( abs(averages_df.loc['as_is'] - averages_df.loc[measure_type]) / averages_df.loc['as_is'] * 100, 2)
+            deviation = deviation.rename(f'{focus}_{measure_type}')
+            df = pd.concat([df, deviation], axis=1)
+
+    return df.T
+
 def resutls_aggregation(results, folder_name):
 
-    output_hist, output_CI = get_hist_and_CI(results)
+    output_hist, output_CI = get_hist_and_CI(results, remove_outliers=False)
+    output_hist_filtered, output_CI_filtered = get_hist_and_CI(results, remove_outliers=True)
 
-    # TODO: remove outliers from hist and get new CI
-
-    # MEASURE: Get master CI overlap ration for each measure
-    output_agg_CI_overlap_df = calc_CI_overlap(output_CI)
-
-    # MEASURE: CI coverage of the distribution
-    output_agg_CI_dist_coverage_df = calc_CI_dist_coverage(output_hist, output_CI)
+    filtering_group = {'off': [output_hist, output_CI], 'on': [output_hist_filtered, output_CI_filtered]}
 
     # MEASURE: count how many times CI covers the actual values
     output_CI_hits_df = calc_CI_hits(results, folder_name)
+    output_CI_hits_df['filtering'] = 'na'
+    output_CI_hits_df['type'] = 'na'
 
-    combined_df = pd.concat([output_agg_CI_overlap_df, output_agg_CI_dist_coverage_df, output_CI_hits_df])
+    combined_dfs = [output_CI_hits_df]
+    for group in filtering_group.keys():
+        output_hist, output_CI = filtering_group[group]
+
+        # MEASURE: Calculate point deviation
+        output_agg_point_deviation = calc_agg_point_deviation(all_results)
+        #output_agg_point_deviation.index = output_agg_point_deviation.index + '_' + group
+        output_agg_point_deviation['filtering'] = group
+        output_agg_point_deviation['type'] = 'PointDeviation'
+
+        # MEASURE: Get master CI overlap ration for each measure
+        output_agg_CI_overlap_df = calc_CI_overlap(output_CI)
+        #output_agg_CI_overlap_df.index = output_agg_CI_overlap_df.index + '_' + group
+        output_agg_CI_overlap_df['filtering'] = group
+        output_agg_CI_overlap_df['type'] = 'ConfidenceInterval'
+
+        # MEASURE: CI coverage of the distribution
+        output_agg_CI_dist_coverage_df = calc_CI_dist_coverage(output_hist, output_CI)
+        #output_agg_CI_dist_coverage_df.index = output_agg_CI_dist_coverage_df.index + '_' + group
+        output_agg_CI_dist_coverage_df['filtering'] = group
+        output_agg_CI_dist_coverage_df['type'] = 'ConfidenceInterval'
+
+        joint = [output_agg_CI_overlap_df, output_agg_CI_dist_coverage_df, output_agg_point_deviation]
+
+        # Append results to combined_dfs
+        combined_dfs.extend(joint)
+
+    combined_df = pd.concat(combined_dfs, ignore_index=False)
 
     combined_df.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
-
-
-    # TODO: prepare plots with histograms and boxplot for each measure and two types of CI
-    # fig, axs = plt.subplots(1, len(measures), figsize=(12, 6), sharey=True)
-    #
-    # for i, measure in enumerate(measures):
-    #     # Step 3: Create Boxplot
-    #     data = output_hist[measure]['as_is']
-    #     CI = (output_CI[measure]['lower'][0], output_CI[measure]['upper'][1])
-    #     ax = axs[i]
-    #     ax.boxplot(data)
-    #     ax.plot([1, 1], CI, marker='_', markersize=16, color='red')  # Plot CI as a line
-    #
-    #     #axs[i].plot(1, CI[-1], marker='^', markersize=12, color='red', label='Upper bound')
-    #     #axs[i].plot(1, CI[0], marker='v', markersize=12, color='red', label='Lower bound')
-    #
-    #     # Optional: Add labels and legend
-    #     ax.set_xlabel('Values')
-    #     ax.set_title(f"{measure}")
-    #
-    # # Set common labels
-    # fig.text(0.5, 0.04, 'Frequency', ha='center')
-    # fig.text(0.04, 0.5, 'Values', va='center', rotation='vertical')
-    # fig.suptitle('Boxplots and master CI for each measure')
-    # #plt.legend()
-    #
-    # # Show plot
-    # plt.tight_layout()
-    # plt.show()
-    #
-    #
-    #
-    #
-    #
-    #
-    # # Plot as_is histograms and estimated master CI
-    # for measure in measures:
-    #     # Step 3: Create Histogram
-    #     data = output_hist[measure]['as_is']
-    #     #plt.hist(data, bins=30, density=True, alpha=0.5, color='blue', edgecolor='black')
-    #     #CI = (output_CI[measure]['lower'][0], output_CI[measure]['upper'][1])
-    #     #plt.axvline(CI[0], color='red', linestyle='--', label='Lower bound')
-    #     #plt.axvline(CI[-1], color='red', linestyle='--', label='Upper bound')
-    #
-    #     # Plot confidence interval markers
-    #     plt.boxplot(data)
-    #     plt.plot(1, CI[0], marker='o', markersize=8, color='red', label='Lower Bound of CI')
-    #     plt.plot(1, CI[-1], marker='o', markersize=8, color='red', label='Upper Bound of CI')
-    #
-    #     # Optional: Add labels and legend
-    #     plt.xlabel('Values')
-    #     plt.ylabel('Frequency')
-    #     plt.title(f"Histogram and master CI for {measure} ")
-    #     plt.legend()
-    #
-    #     # Show plot
-    #     plt.show()
-    #
-    #
-    #
-    # # Plot histograms for each main key
-    # color_coding = {'lower': 'red', 'expected': 'green', 'upper': 'yellow'}
-    #
-    # for main_key, sub_data in output_CI.items():
-    #     plt.figure()
-    #     plt.hist(sub_data['as_is'], bins=30, alpha=0.7, label='as_is', color='blue')
-    #
-    #     # Plot vertical lines for other subkeys
-    #     for subkey, values in sub_data.items():
-    #         if subkey == 'as_is':
-    #             plt.hist(output_hist[main_key][subkey], bins=30, density=True, alpha=0.5, color='blue', edgecolor='black')
-    #         else:
-    #             plt.axvline(x=values[0], linestyle='--', color=color_coding[subkey], label=subkey + '_lower')
-    #             plt.axvline(x=values[1], linestyle='--', color=color_coding[subkey], label=subkey + '_upper')
-    #
-    #     plt.xlabel('Value')
-    #     plt.ylabel('Frequency')
-    #     plt.title(f'Histogram for as-is {main_key} vs. all bounds')
-    #     plt.legend()
-    #     plt.show()
-
 
     return None
 
@@ -1367,7 +1456,7 @@ def main(n_runs: int = 20):
     # CALCULATE AGGREGATED RESILIENCE MEASURES
     folder_name = save_results(all_results)
     resutls_aggregation(all_results, folder_name)
-    #results_aggregation_avg_std(all_results, folder_name)
+    results_aggregation_avg_std(all_results, folder_name)
     plot_estimations_as_hist(all_results, folder_name)
 
 
@@ -1391,8 +1480,8 @@ def multi_processing(num_cores=None, n_runs=100):
             all_results = pd.concat([all_results, result], ignore_index=True)
 
     folder_name = save_results(all_results)
-    #results_aggregation_avg_std(all_results, folder_name)
-    calc_CI_hits(all_results, folder_name)
+    resutls_aggregation(all_results, folder_name)
+    results_aggregation_avg_std(all_results, folder_name)
     plot_estimations_as_hist(all_results, folder_name)
 
 
@@ -1407,16 +1496,17 @@ def format_time(seconds):
 
 
 if __name__ == "__main__":
-    #file_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240415_225908_50k')
+    #file_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240418_093031')
     #all_results = pd.read_csv(os.path.join(file_name, 'results.csv'))
+    #resutls_aggregation(all_results, file_name)
 
     #plot_estimations_as_hist(all_results, file_name, plot=True, save=False)
     #plot_estimations_as_hist_agg(all_results, file_name)
 
     start_time = time()
-    #main(n_runs=5)
+    main(n_runs=1000)
     #multi_processing(num_cores=4, n_runs=20)
-    multi_processing(num_cores=28, n_runs=10000)
+    #multi_processing(num_cores=28, n_runs=10000)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
