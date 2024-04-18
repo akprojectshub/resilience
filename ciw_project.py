@@ -21,6 +21,7 @@ from time import time
 import os
 from datetime import datetime
 from scipy.stats import gaussian_kde
+from itertools import product
 
 
 def create_random_process_routing_matrix(num_nodes):
@@ -1053,6 +1054,8 @@ def run_experiment(resilience_scenario):
     while run < max_runs:
         result = experiment(resilience_scenario)
         run += 1
+        if run > 1:
+            print(f"Run in progress: {run + 1}")
         if result is not None:
             if run > 1:
                 print(f"Results achieved after {run} runs")
@@ -1080,6 +1083,7 @@ def experiment(resilience_scenario):
     # ESTIMATE DISRUPTION MAGNITUDE
     resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
     if resilience_scenario['disruption_size'][0] == 'na':
+        print(f"No disruption impact detected")
         return None
     # CALCULATE ESTIMATED RESILIENCE MEASURES
     resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
@@ -1088,26 +1092,10 @@ def experiment(resilience_scenario):
         return combined_resilience_results
     else:
         return None
+        print(f"Estimation missing")
 
 
-def save_results(all_results):
-    # Get the current date and time
-    current_time = datetime.now()
-
-    # Format the current date and time to create a folder name
-    experiment_name = current_time.strftime("%Y%m%d_%H%M%S")
-    folder_name = f"output/simulations/{experiment_name}"
-
-
-    # Create the folder
-    os.makedirs(folder_name, exist_ok=True)
-    print(f"Folder '{folder_name}' created successfully.")
-
-    all_results.to_csv(f"{folder_name}/results.csv")
-
-    return folder_name
-
-def calc_CI_hits(results, folder_name):
+def calc_CI_hits(results):
 
     output = {
         'time_to_impact': [],
@@ -1131,7 +1119,6 @@ def calc_CI_hits(results, folder_name):
     output_df_report = round(output_df.sum() / len(output_df) * 100, 2)
     output_df = pd.DataFrame(output_df_report).T
     output_df.index = ['CI_hits']
-    #output_df.to_csv(f"{folder_name}/results_aggregated_hits.csv")
 
     return output_df
 
@@ -1391,7 +1378,7 @@ def calc_agg_point_deviation(all_results):
 
     return df.T
 
-def resutls_aggregation(results, folder_name):
+def resutls_aggregation(results):
 
     output_hist, output_CI = get_hist_and_CI(results, remove_outliers=False)
     output_hist_filtered, output_CI_filtered = get_hist_and_CI(results, remove_outliers=True)
@@ -1399,7 +1386,7 @@ def resutls_aggregation(results, folder_name):
     filtering_group = {'off': [output_hist, output_CI], 'on': [output_hist_filtered, output_CI_filtered]}
 
     # MEASURE: count how many times CI covers the actual values
-    output_CI_hits_df = calc_CI_hits(results, folder_name)
+    output_CI_hits_df = calc_CI_hits(results)
     output_CI_hits_df['filtering'] = 'na'
     output_CI_hits_df['type'] = 'na'
 
@@ -1408,7 +1395,7 @@ def resutls_aggregation(results, folder_name):
         output_hist, output_CI = filtering_group[group]
 
         # MEASURE: Calculate point deviation
-        output_agg_point_deviation = calc_agg_point_deviation(all_results)
+        output_agg_point_deviation = calc_agg_point_deviation(results)
         #output_agg_point_deviation.index = output_agg_point_deviation.index + '_' + group
         output_agg_point_deviation['filtering'] = group
         output_agg_point_deviation['type'] = 'PointDeviation'
@@ -1432,9 +1419,7 @@ def resutls_aggregation(results, folder_name):
 
     combined_df = pd.concat(combined_dfs, ignore_index=False)
 
-    combined_df.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
-
-    return None
+    return combined_df
 
 
 def main(n_runs: int = 20):
@@ -1461,28 +1446,53 @@ def main(n_runs: int = 20):
 
 
 def multi_processing(num_cores=None, n_runs=100):
-    resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
-    all_results = pd.DataFrame()
+
+    scenario_parameters = {'arrival_rate': [1.5, 1.7, 2.0, 2.3, 2.5, 2.7, 3.0, 3.3, 3.5],
+                         'windowing': [30]}
+    scenario_parameter_combinations = list(product(scenario_parameters['arrival_rate'], scenario_parameters['windowing']))
 
     # Multiprocessing setup
     if num_cores is None:
         num_cores = cpu_count() - 2
 
-    # Create a list of arguments for each experiment
-    arguments = [resilience_scenario] * n_runs
+    all_results = pd.DataFrame()
+    # Create the folder
+    folder_name = f"output/simulations/{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    os.makedirs(folder_name, exist_ok=True)
+    print(f"Experiment folder '{folder_name}' created successfully.")
 
-    freeze_support()  # for Windows support
-    tqdm.set_lock(RLock())  # for managing output contention
+    for scenario_parameter in scenario_parameter_combinations:
+        arrival_rate, windowing = scenario_parameter
+        resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
+        resilience_scenario['arrivals']['rates'][1] = arrival_rate
+        resilience_scenario['windowing'] = windowing
+        arguments = [resilience_scenario] * n_runs
 
-    with Pool(num_cores, initializer=tqdm.set_lock, initargs=(tqdm.get_lock(),)) as p:
-        for result in tqdm(p.imap(run_experiment, arguments), desc="Running Experiments", total=len(arguments)):
-            result['experiment_id'] = len(all_results) / len(result) + 1
-            all_results = pd.concat([all_results, result], ignore_index=True)
+        freeze_support()  # for Windows support
+        tqdm.set_lock(RLock())  # for managing output contention
 
-    folder_name = save_results(all_results)
-    resutls_aggregation(all_results, folder_name)
-    results_aggregation_avg_std(all_results, folder_name)
-    plot_estimations_as_hist(all_results, folder_name)
+        with Pool(num_cores, initializer=tqdm.set_lock, initargs=(tqdm.get_lock(),)) as p:
+            for result in tqdm(p.imap(run_experiment, arguments), desc="Running Experiments", total=len(arguments)):
+                result['experiment_id'] = len(all_results) / len(result) + 1
+                result['arrival_rate'] = arrival_rate
+                result['windowing'] = windowing
+                all_results = pd.concat([all_results, result], ignore_index=True)
+
+        print(f"Finished experiment for arrivals: {resilience_scenario['arrivals']['rates'][1]}, windowing: {resilience_scenario['windowing']}")
+
+    all_results.to_csv(f"{folder_name}/results.csv")
+    all_results_grouped = all_results.groupby(['arrival_rate', 'windowing'])
+    all_output = pd.DataFrame()
+    for group_name, data in all_results_grouped:
+        arrival_rate, windowing = group_name
+        path_to_file = os.path.join(folder_name, f'results_{group_name}.csv')
+        output = resutls_aggregation(data)
+        output.reset_index(inplace=True)
+        output['arrival_rate'] = arrival_rate
+        output['windowing'] = windowing
+        all_output = pd.concat([all_output, output])
+
+    all_output.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
 
 
 def format_time(seconds):
@@ -1504,9 +1514,9 @@ if __name__ == "__main__":
     #plot_estimations_as_hist_agg(all_results, file_name)
 
     start_time = time()
-    main(n_runs=1000)
-    #multi_processing(num_cores=4, n_runs=20)
-    #multi_processing(num_cores=28, n_runs=10000)
+    #main(n_runs=1000)
+    #multi_processing(num_cores=4, n_runs=4)
+    multi_processing(num_cores=60, n_runs=200)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
