@@ -1203,8 +1203,9 @@ def get_hist_and_CI(results, remove_outliers: bool = False):
     output_CI = {measure: {measure_type: [] for measure_type in measure_types} for measure in measures}
     for measure in output_CI.keys():
         for type in measure_types:
-            if type == "as_is" and remove_outliers:
-                output_hist_filtered = remove_outliers_from_data(output_hist[measure][type])
+            if type == "as_is" and remove_outliers[0]:
+                output_hist_filtered = remove_outliers_from_data(output_hist[measure][type], remove_outliers[1], remove_outliers[2])
+                output_hist[measure][type] = output_hist_filtered
                 CI = calculate_confidence_interval(output_hist_filtered, confidence_level=0.95)
             else:
                 CI = calculate_confidence_interval(output_hist[measure][type], confidence_level=0.95)
