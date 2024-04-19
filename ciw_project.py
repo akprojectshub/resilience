@@ -1443,7 +1443,7 @@ def main(n_runs: int = 20):
 
     # CALCULATE AGGREGATED RESILIENCE MEASURES
     folder_name = save_results(all_results)
-    resutls_aggregation(all_results, folder_name)
+    resutls_aggregation(all_results)
     results_aggregation_avg_std(all_results, folder_name)
     plot_estimations_as_hist(all_results, folder_name)
 
@@ -1509,9 +1509,9 @@ def format_time(seconds):
 
 
 if __name__ == "__main__":
-    #file_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240418_093031')
+    #file_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240418_214933_sensitivity_arrivals')
     #all_results = pd.read_csv(os.path.join(file_name, 'results.csv'))
-    #resutls_aggregation(all_results, file_name)
+    #resutls_aggregation(all_results)
 
     #plot_estimations_as_hist(all_results, file_name, plot=True, save=False)
     #plot_estimations_as_hist_agg(all_results, file_name)
