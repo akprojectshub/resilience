@@ -1184,7 +1184,7 @@ def dist_coverage_by_interval(data, interval):
 
 
 
-def get_hist_and_CI(results, remove_outliers: bool = False):
+def get_hist_and_CI(results, remove_outliers: list = [False, 'iqr', 1.5]):
     measures = ['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']
     measure_types = ['lower', 'expected', 'upper', 'as_is']
 
@@ -1346,19 +1346,25 @@ def remove_outliers_from_data(data, method='iqr', factor=1.5):
         iqr = q3 - q1
         lower_bound = q1 - factor * iqr
         upper_bound = q3 + factor * iqr
-        return [x for x in data if x >= lower_bound and x <= upper_bound]
+        #return [x for x in data if x >= lower_bound and x <= upper_bound]
+        return [x for x in data if x <= upper_bound]
+
     elif method == 'std':
         mean = np.mean(data)
         std_dev = np.std(data)
         lower_bound = mean - factor * std_dev
         upper_bound = mean + factor * std_dev
-        return [x for x in data if x >= lower_bound and x <= upper_bound]
+        #return [x for x in data if x >= lower_bound and x <= upper_bound]
+        return [x for x in data if x <= upper_bound]
+
     elif method == 'mad':
         median = np.median(data)
         mad = np.median(np.abs(data - median))
         lower_bound = median - factor * mad
         upper_bound = median + factor * mad
-        return [x for x in data if x >= lower_bound and x <= upper_bound]
+        # return [x for x in data if x >= lower_bound and x <= upper_bound]
+        return [x for x in data if x <= upper_bound]
+
     else:
         raise ValueError("Invalid method. Choose 'iqr', 'std', or 'mad'.")
 
@@ -1384,8 +1390,8 @@ def calc_agg_point_deviation(all_results):
 
 def resutls_aggregation(results):
 
-    output_hist, output_CI = get_hist_and_CI(results, remove_outliers=False)
-    output_hist_filtered, output_CI_filtered = get_hist_and_CI(results, remove_outliers=True)
+    output_hist, output_CI = get_hist_and_CI(results, remove_outliers=[False, None, None])
+    output_hist_filtered, output_CI_filtered = get_hist_and_CI(results, remove_outliers=[True, 'iqr', 1.0])
 
     filtering_group = {'off': [output_hist, output_CI], 'on': [output_hist_filtered, output_CI_filtered]}
 
