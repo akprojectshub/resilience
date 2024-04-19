@@ -538,7 +538,7 @@ def set_resilience_scenario(option: str = 'no_disruption'):
     if option == 'disruption_in_arrivals':
         resilience_scenario = {'process_model': 'zahoransky',
                                'arrivals': {'rates': [0.3, 1.5, 0.3],  # or 0.4
-                                            'endpoints': [5000, 5020, 10000],
+                                            'endpoints': [5000, 5030, 10000],
                                             #'endpoints': [10000, 10010, 20000],
                                             'max_sample_date': 10000},
                                'service_rate': service_rate,
@@ -1078,7 +1078,7 @@ def experiment(resilience_scenario):
     time_series = time_series_clean_up(time_series, option='interpolation_linear')
 
     # PRINT TIME SERIES
-    #plot_time_series(time_series, resilience_scenario['shock_index'])
+    plot_time_series(time_series, resilience_scenario['shock_index'])
 
     # CALCULATE ACTUAL RESILIENCE MEASURES
     resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
@@ -1092,6 +1092,7 @@ def experiment(resilience_scenario):
     resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
     if not resilience_measures_estimated.empty:
         combined_resilience_results = process_resilience_data(resilience_measures_actual, resilience_measures_estimated)
+        combined_resilience_results['disruption_size'] = resilience_scenario['disruption_size'][0]
         return combined_resilience_results
     else:
         return None
@@ -1222,7 +1223,6 @@ def calc_CI_overlap(output_CI):
 
     # Save master CI overlap results
     output_CI_overlap_df = pd.DataFrame(output_CI_overlap, index=['IntervalOverlap'] )
-    #output_CI_overlap_df.to_csv(f"{folder_name}/results_aggregated_master_CI_overlap.csv", index=True)
 
     return output_CI_overlap_df
 
@@ -1235,12 +1235,11 @@ def calc_CI_dist_coverage(output_hist, output_CI):
         ratio = dist_coverage_by_interval(output_hist[measure]['as_is'], est_master_CI)
         output_CI_dist_coverage[measure] = ratio
     output_CI_dist_coverage_df = pd.DataFrame(output_CI_dist_coverage, index=['DistCover'] )
-    #output_CI_dist_coverage_df.to_csv(f"{folder_name}/results_aggregated_master_CI_dist_coverage.csv", index=True)
 
     return output_CI_dist_coverage_df
 
 
-def boxplot_with_master_CI(output_hist, output_CI, plot: bool=False, save: bool=True):
+def boxplot_with_master_CI(output_hist, output_CI, folder_name, plot: bool=False, save: bool=True):
     measures = [['time_to_impact', 'recovery_time'], ['maximum_impact', 'cum_loss']]
 
     for i, measure_group in enumerate(measures):
@@ -1265,7 +1264,7 @@ def boxplot_with_master_CI(output_hist, output_CI, plot: bool=False, save: bool=
     return None
 
 
-def histogram_with_master_CI(output_hist, output_CI, plot: bool=False, save: bool=True):
+def histogram_with_master_CI(output_hist, output_CI, folder_name, plot: bool=False, save: bool=True):
     measures = [['time_to_impact', 'recovery_time'], ['maximum_impact', 'cum_loss']]
 
     for i, measure_group in enumerate(measures):
@@ -1275,7 +1274,7 @@ def histogram_with_master_CI(output_hist, output_CI, plot: bool=False, save: boo
             CI_lower = output_CI[measure]['lower'][0]
             CI_upper = output_CI[measure]['upper'][1]
             ax = axs[j]
-            ax.hist(data, bins=20, color='skyblue', edgecolor='black')  # Plot histogram
+            ax.hist(data, bins=30, color='skyblue', edgecolor='black')  # Plot histogram
             ax.axvline(x=CI_lower, color='red', linestyle='--')  # Plot lower CI line
             ax.axvline(x=CI_upper, color='red', linestyle='--')  # Plot upper CI line
             ax.set_title(f"{measure}")
@@ -1291,7 +1290,7 @@ def histogram_with_master_CI(output_hist, output_CI, plot: bool=False, save: boo
 
     return None
 
-def histogram_with_minor_CI(output_hist, output_CI, plot: bool = False, save: bool = True):
+def histogram_with_minor_CI(output_hist, output_CI, folder_name, plot: bool = False, save: bool = True):
 
     # Plot histograms for each main key
     color_coding = {'lower': 'red', 'expected': 'green', 'upper': 'black'}
@@ -1388,10 +1387,14 @@ def calc_agg_point_deviation(all_results):
 
     return df.T
 
-def resutls_aggregation(results):
+def resutls_aggregation(results, folder_name):
 
     output_hist, output_CI = get_hist_and_CI(results, remove_outliers=[False, None, None])
     output_hist_filtered, output_CI_filtered = get_hist_and_CI(results, remove_outliers=[True, 'iqr', 1.0])
+
+    #histogram_with_master_CI(output_hist, output_CI, folder_name, plot=False, save=True)
+    #histogram_with_minor_CI(output_hist, output_CI, folder_name, plot=False, save=True)
+    #boxplot_with_master_CI(output_hist, output_CI, folder_name, plot=False, save=True)
 
     filtering_group = {'off': [output_hist, output_CI], 'on': [output_hist_filtered, output_CI_filtered]}
 
@@ -1455,10 +1458,29 @@ def main(n_runs: int = 20):
     plot_estimations_as_hist(all_results, folder_name)
 
 
+def update_simulation_scenario(resilience_scenario, arrival_rate: float = None, windowing: int = None):
+
+    if arrival_rate:
+        resilience_scenario['arrivals']['rates'][1] = arrival_rate
+
+    if windowing:
+        resilience_scenario['windowing'] = windowing
+        resilience_scenario['arrivals']['endpoints'][1] = resilience_scenario['arrivals']['endpoints'][0] + windowing
+
+    shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing'] + 1
+    resilience_scenario['shock_index'] = shock_index
+    return resilience_scenario
+
+
+
+
+
 def multi_processing(num_cores=None, n_runs=100):
 
-    scenario_parameters = {'arrival_rate': [1.5, 1.7, 2.0, 2.3, 2.5, 2.7, 3.0, 3.3, 3.5],
-                         'windowing': [30]}
+    scenario_parameters = {
+        'arrival_rate': [0.9, 1.2, 1.5, 1.8, 2.1],
+        'windowing': [15, 20, 25, 30, 35, 40, 45, 50],
+    }
     scenario_parameter_combinations = list(product(scenario_parameters['arrival_rate'], scenario_parameters['windowing']))
 
     # Multiprocessing setup
@@ -1474,21 +1496,25 @@ def multi_processing(num_cores=None, n_runs=100):
     for scenario_parameter in scenario_parameter_combinations:
         arrival_rate, windowing = scenario_parameter
         resilience_scenario = set_resilience_scenario(option='disruption_in_arrivals')
-        resilience_scenario['arrivals']['rates'][1] = arrival_rate
-        resilience_scenario['windowing'] = windowing
+        resilience_scenario = update_simulation_scenario(resilience_scenario, arrival_rate, windowing)
+        print(f"Set experiment for arrivals: {resilience_scenario['arrivals']['rates'][1]}, windowing: {resilience_scenario['windowing']}")
+
         arguments = [resilience_scenario] * n_runs
 
         freeze_support()  # for Windows support
         tqdm.set_lock(RLock())  # for managing output contention
 
         with Pool(num_cores, initializer=tqdm.set_lock, initargs=(tqdm.get_lock(),)) as p:
-            for result in tqdm(p.imap(run_experiment, arguments), desc="Running Experiments", total=len(arguments)):
-                result['experiment_id'] = len(all_results) / len(result) + 1
-                result['arrival_rate'] = arrival_rate
-                result['windowing'] = windowing
-                all_results = pd.concat([all_results, result], ignore_index=True)
+            for results in tqdm(p.imap(run_experiment, arguments), desc="Running Experiments", total=len(arguments)):
+                if results is not None:
+                    results['experiment_id'] = len(all_results) / len(results) + 1
+                    results['arrival_rate'] = arrival_rate
+                    results['windowing'] = windowing
+                    all_results = pd.concat([all_results, results], ignore_index=True)
 
-        print(f"Finished experiment for arrivals: {resilience_scenario['arrivals']['rates'][1]}, windowing: {resilience_scenario['windowing']}")
+        print(f"Finished experiment for arrivals: "
+              f"{resilience_scenario['arrivals']['rates'][1]}, "
+              f"windowing: {resilience_scenario['windowing']}")
 
     all_results.to_csv(f"{folder_name}/results.csv")
     all_results_grouped = all_results.groupby(['arrival_rate', 'windowing'])
@@ -1496,7 +1522,7 @@ def multi_processing(num_cores=None, n_runs=100):
     for group_name, data in all_results_grouped:
         arrival_rate, windowing = group_name
         path_to_file = os.path.join(folder_name, f'results_{group_name}.csv')
-        output = resutls_aggregation(data)
+        output = resutls_aggregation(data, folder_name)
         output.reset_index(inplace=True)
         output['arrival_rate'] = arrival_rate
         output['windowing'] = windowing
@@ -1516,16 +1542,20 @@ def format_time(seconds):
 
 
 if __name__ == "__main__":
-    #file_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240418_214933_sensitivity_arrivals')
-    #all_results = pd.read_csv(os.path.join(file_name, 'results.csv'))
-    #resutls_aggregation(all_results)
+    # file_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240419_100959_testing_filtering')
+    # all_results = pd.read_csv(os.path.join(file_name, 'results.csv'))
+    # all_results_grouped = all_results.groupby(['arrival_rate', 'windowing'])
+    # all_output = pd.DataFrame()
+    # for group_name, data in all_results_grouped:
+    #     arrival_rate, windowing = group_name
+    #     output = resutls_aggregation(data)
 
     #plot_estimations_as_hist(all_results, file_name, plot=True, save=False)
     #plot_estimations_as_hist_agg(all_results, file_name)
 
     start_time = time()
     #main(n_runs=1000)
-    #multi_processing(num_cores=4, n_runs=4)
+    #multi_processing(num_cores=1, n_runs=1)
     multi_processing(num_cores=60, n_runs=200)
     end_time = time()
     elapsed_time = end_time - start_time
