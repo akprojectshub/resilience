@@ -437,6 +437,7 @@ def plot_time_series(time_series, shock_moment = None):
 
     plt.tight_layout()
     plt.show()
+    plt.close()
 
 
 def calc_active_cases(system_state, timeframe):
@@ -1114,7 +1115,7 @@ def experiment(resilience_scenario):
     time_series = time_series_clean_up(time_series, option='interpolation_linear')
 
     # PRINT TIME SERIES
-    plot_time_series(time_series, resilience_scenario['disruption_moment'])
+    #plot_time_series(time_series, resilience_scenario['disruption_moment'])
 
     # CALCULATE ACTUAL RESILIENCE MEASURES
     resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
