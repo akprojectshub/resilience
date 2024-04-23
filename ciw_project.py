@@ -1528,7 +1528,10 @@ def set_simulation_sensitivity_parameters():
         simulation_parameters['model_option'],
         simulation_parameters['model_complexity']))
 
-    return simulation_parameter_combinations, list(simulation_parameters.keys())
+    # remove combination of complexity zahoransky with model option not zahoransky
+    simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations if not (item[-1] == 'zahoransky' and item[-2] != 'zahoransky')]
+
+    return simulation_parameter_combinations_keep, list(simulation_parameters.keys())
 
 
 def create_output_folder():
