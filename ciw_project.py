@@ -498,11 +498,11 @@ def define_max_duration_for_triangular_dist(option):
 
 
     if option == 'simple':
-        max_duration = 2
+        max_duration = 8 # 2 1->2
     elif option == 'middle':
-        max_duration = 4
+        max_duration = 10 # 4 2->3
     elif option == 'complex':
-        max_duration = 6
+        max_duration = 12 # 6 3->6
     else:
         raise ValueError("Invalid max duration for the triangular dist. Choose 'simple', 'middle', or 'complex'.")
 
