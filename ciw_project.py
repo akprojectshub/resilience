@@ -542,8 +542,8 @@ def define_service_rates(routing_matrix, complexity: str = 'zahoransky'):
 def set_resilience_scenario(disruption_type: str = 'no_disruption',
                             process_model: str = 'zahoransky',
                             process_complexity: str = 'zahoransky',
-                            windowing: int = 30,
-                            arrival_rate_pick: float = 1.5):
+                            windowing: int = 40,
+                            arrival_rate_pick: float = 1.8):
 
     resilience_scenario = {'process_model': process_model,
                            'routing_matrix': None,
@@ -1424,7 +1424,7 @@ def calc_agg_point_deviation(all_results):
 
     return df.T
 
-def resutls_aggregation(results, folder_name):
+def resutls_aggregation(results, folder_name=None):
 
     output_hist, output_CI = get_hist_and_CI(results, remove_outliers=[False, None, None])
     output_hist_filtered, output_CI_filtered = get_hist_and_CI(results, remove_outliers=[True, 'iqr', 1.0])
@@ -1473,10 +1473,7 @@ def resutls_aggregation(results, folder_name):
 
 
 def main(n_runs: int = 20):
-    # resilience_scenario = set_resilience_scenario(option='no_disruption')
     resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals')
-    # resilience_scenario = set_resilience_scenario(option='disruption_in_resources')
-    #pprint.pprint(resilience_scenario)
 
     all_results = pd.DataFrame()
 
@@ -1489,11 +1486,11 @@ def main(n_runs: int = 20):
         all_results = pd.concat([all_results, results], ignore_index=True)
 
     # CALCULATE AGGREGATED RESILIENCE MEASURES
-    folder_name = save_results(all_results)
     resutls_aggregation(all_results)
+    folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240422_193913_sensitivity_full_200')
     results_aggregation_avg_std(all_results, folder_name)
-    plot_estimations_as_hist(all_results, folder_name)
-
+    plot_estimations_as_hist(all_results, folder_name, plot=True, save=False)
+    plot_estimations_as_hist_agg(all_results, folder_name, plot=True, save=False)
 
 def update_simulation_scenario(resilience_scenario, specific_sim_setting):
     arrival_rate, windowing, model_type, model_complexity = specific_sim_setting
@@ -1514,12 +1511,16 @@ def update_simulation_scenario(resilience_scenario, specific_sim_setting):
 def set_simulation_sensitivity_parameters():
 
     simulation_parameters = {
+        # 'arrival_rate': [1.8],
+        # 'windowing': [40],
+        # 'model_option': ['zahoransky'],
+        # 'model_complexity': ['complex']
         'arrival_rate': [0.9, 1.2, 1.5, 1.8, 2.1],
-        #'arrival_rate': [1.5],
         'windowing': [15, 20, 25, 30, 35, 40, 45, 50],
-        #'windowing': [30],
+        #'model_option': ['simple_model', 'middle_model', 'zahoransky'],
+        #'model_complexity': ['simple', 'middle', 'complex', 'zahoransky'],
         'model_option': ['simple_model', 'middle_model', 'zahoransky'],
-        'model_complexity': ['simple', 'middle', 'complex']
+        'model_complexity': ['zahoransky'],
     }
     simulation_parameter_combinations = list(product(
         simulation_parameters['arrival_rate'],
@@ -1527,7 +1528,7 @@ def set_simulation_sensitivity_parameters():
         simulation_parameters['model_option'],
         simulation_parameters['model_complexity']))
 
-    return simulation_parameter_combinations
+    return simulation_parameter_combinations, list(simulation_parameters.keys())
 
 
 def create_output_folder():
@@ -1543,7 +1544,7 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
     folder_name = create_output_folder()
     all_results = pd.DataFrame()
 
-    simulation_parameter_combinations = set_simulation_sensitivity_parameters()
+    simulation_parameter_combinations, sensitivity_par = set_simulation_sensitivity_parameters()
     for specific_sim_setting in simulation_parameter_combinations:
         arrival_rate, windowing, process_model, process_complexity = specific_sim_setting
         resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals',
@@ -1555,20 +1556,22 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
         print(f"Set experiment for "
               f"arrivals: {resilience_scenario['arrivals']['rates'][1]} and "
               f"windowing: {resilience_scenario['windowing']}")
-        results = multi_processing(resilience_scenario, num_cores=None, n_runs=100)
+        results = multi_processing(resilience_scenario, num_cores=num_cores, n_runs=n_runs)
         all_results = pd.concat([all_results, results], ignore_index=True)
 
     all_results.to_csv(f"{folder_name}/results.csv")
 
-    all_results_grouped = all_results.groupby(['arrival_rate', 'windowing'])
+    all_results_grouped = all_results.groupby(sensitivity_par)
     all_output = pd.DataFrame()
     for group_name, data in all_results_grouped:
-        arrival_rate, windowing = group_name
-        path_to_file = os.path.join(folder_name, f'results_{group_name}.csv')
-        output = resutls_aggregation(data, folder_name)
+        arrival_rate, windowing, model_option, model_complexity = group_name
+        #path_to_file = os.path.join(folder_name, f'results_{group_name}.csv')
+        output = resutls_aggregation(data)
         output.reset_index(inplace=True)
         output['arrival_rate'] = arrival_rate
         output['windowing'] = windowing
+        output['process_model'] = process_model
+        output['process_complexity'] = process_complexity
         all_output = pd.concat([all_output, output])
 
     all_output.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
@@ -1610,22 +1613,33 @@ def format_time(seconds):
 
 
 if __name__ == "__main__":
-    # file_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240419_100959_testing_filtering')
-    # all_results = pd.read_csv(os.path.join(file_name, 'results.csv'))
-    # all_results_grouped = all_results.groupby(['arrival_rate', 'windowing'])
+    start_time = time()
+    # folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240422_193913_sensitivity_full_200')
+    # all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
+    # all_results_grouped = all_results.groupby(['arrival_rate', 'windowing', 'process_model', 'process_complexity'])
     # all_output = pd.DataFrame()
     # for group_name, data in all_results_grouped:
-    #     arrival_rate, windowing = group_name
+    #     print(group_name)
+    #     arrival_rate, windowing, process_model, process_complexity= group_name
+    #     #path_to_file = os.path.join(folder_name, f'results_{group_name}.csv')
     #     output = resutls_aggregation(data)
+    #     output.reset_index(inplace=True)
+    #     output['arrival_rate'] = arrival_rate
+    #     output['windowing'] = windowing
+    #     output['process_model'] = process_model
+    #     output['process_complexity'] = process_complexity
+    #     all_output = pd.concat([all_output, output])
+    #
+    # all_output.to_csv(f"{folder_name}/results_aggregated_new.csv", index=True)
 
     #plot_estimations_as_hist(all_results, file_name, plot=True, save=False)
     #plot_estimations_as_hist_agg(all_results, file_name)
 
-    start_time = time()
-    #main(n_runs=1000)
+    main(n_runs=20)
+
     #multi_processing(num_cores=1, n_runs=1)
     #multi_processing(num_cores=60, n_runs=200)
-    run_sensitivity_simulation(num_cores=50, n_runs=200)
+    run_sensitivity_simulation(num_cores=50, n_runs=100)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
