@@ -1517,10 +1517,10 @@ def set_simulation_sensitivity_parameters():
         # 'model_complexity': ['complex']
         'arrival_rate': [0.9, 1.2, 1.5, 1.8, 2.1],
         'windowing': [15, 20, 25, 30, 35, 40, 45, 50],
-        #'model_option': ['simple_model', 'middle_model', 'zahoransky'],
-        #'model_complexity': ['simple', 'middle', 'complex', 'zahoransky'],
         'model_option': ['simple_model', 'middle_model', 'zahoransky'],
-        'model_complexity': ['zahoransky'],
+        'model_complexity': ['simple', 'middle', 'complex', 'zahoransky'],
+        #'model_option': ['zahoransky'],
+        #'model_complexity': ['zahoransky'],
     }
     simulation_parameter_combinations = list(product(
         simulation_parameters['arrival_rate'],
@@ -1617,8 +1617,10 @@ def format_time(seconds):
 
 if __name__ == "__main__":
     start_time = time()
-    # folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240422_193913_sensitivity_full_200')
-    # all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
+
+
+    # folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240422_193913_sensitivity_full_100')
+    # all_results = pd.read_csv(os.path.join(folder_name, 'results_only_zahoransky.csv'))
     # all_results_grouped = all_results.groupby(['arrival_rate', 'windowing', 'process_model', 'process_complexity'])
     # all_output = pd.DataFrame()
     # for group_name, data in all_results_grouped:
@@ -1633,12 +1635,12 @@ if __name__ == "__main__":
     #     output['process_complexity'] = process_complexity
     #     all_output = pd.concat([all_output, output])
     #
-    # all_output.to_csv(f"{folder_name}/results_aggregated_new.csv", index=True)
+    # all_output.to_csv(f"{folder_name}/results_aggregated_only_zahoransky.csv", index=True)
 
     #plot_estimations_as_hist(all_results, file_name, plot=True, save=False)
     #plot_estimations_as_hist_agg(all_results, file_name)
 
-    main(n_runs=20)
+    #main(n_runs=20)
 
     #multi_processing(num_cores=1, n_runs=1)
     #multi_processing(num_cores=60, n_runs=200)
