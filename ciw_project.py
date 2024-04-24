@@ -1177,13 +1177,20 @@ def calc_CI_hits(results):
             lower_value = grouped_data.loc[(results['estimate_type'] == 'lower'), measure].values[0]
             as_is_value = grouped_data.loc[(results['estimate_type'] == 'as_is'), measure].values[0]
             # Check if as_is value falls within the upper and lower bounds
-            is_within_range = 1 if lower_value <= as_is_value <= upper_value else 0
+            if option == 'CI_hits':
+                is_within_range = 1 if lower_value <= as_is_value <= upper_value else 0
+            elif option == 'CI_hits_u':
+                is_within_range = 1 if as_is_value <= upper_value else 0
+            elif option == 'CI_hits_l':
+                is_within_range = 1 if lower_value <= as_is_value else 0
+            else:
+                ValueError(f"Wrong option {option}. Use CI_hits, CI_hits_u, or CI_hits_l")
             output[measure].append(is_within_range)
 
     output_df = pd.DataFrame(output)
     output_df_report = round(output_df.sum() / len(output_df) * 100, 2)
     output_df = pd.DataFrame(output_df_report).T
-    output_df.index = ['CI_hits']
+    output_df.index = [option]
 
     return output_df
 
@@ -1460,10 +1467,9 @@ def resutls_aggregation(results, folder_name=None, remove_outliers=False):
     #boxplot_with_master_CI(output_hist, output_CI, folder_name, plot=False, save=True)
 
     # MEASURE: count how many times CI covers the actual values
-    output_CI_hits_df = calc_CI_hits(results)
-
-    combined_dfs = [output_CI_hits_df]
-
+    output_CI_hits_df = calc_CI_hits(results, option='CI_hits')
+    output_CI_hits_df_u = calc_CI_hits(results, option='CI_hits_u')
+    output_CI_hits_df_l = calc_CI_hits(results, option='CI_hits_l')
 
     # MEASURE: Calculate point deviation
     output_agg_point_deviation = calc_agg_point_deviation(results)
@@ -1474,7 +1480,7 @@ def resutls_aggregation(results, folder_name=None, remove_outliers=False):
     # MEASURE: CI coverage of the distribution
     #output_agg_CI_dist_coverage_df = calc_CI_dist_coverage(output_hist, output_CI)
 
-    combined_df = pd.concat([output_CI_hits_df, output_agg_point_deviation], ignore_index=False)
+    combined_df = pd.concat([output_CI_hits_df, output_CI_hits_df_u, output_CI_hits_df_l, output_agg_point_deviation], ignore_index=False)
     combined_df['filtering'] = remove_outliers
     return combined_df
 
