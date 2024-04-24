@@ -1503,10 +1503,10 @@ def main(n_runs: int = 20):
         results['experiment_id'] = len(all_results) / len(results) + 1
         all_results = pd.concat([all_results, results], ignore_index=True)
 
+    #all_results.to_csv(f"{folder_name}/results.csv")
     # CALCULATE AGGREGATED RESILIENCE MEASURES
-    resutls_aggregation(all_results)
-    folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240422_193913_sensitivity_full_200')
-    results_aggregation_avg_std(all_results, folder_name)
+    all_results_agg = resutls_aggregation(all_results)
+    print(all_results_agg)
     plot_estimations_as_hist(all_results, folder_name, plot=True, save=False)
     plot_estimations_as_hist_agg(all_results, folder_name, plot=True, save=False)
 
@@ -1658,7 +1658,7 @@ if __name__ == "__main__":
     #plot_estimations_as_hist(all_results, file_name, plot=True, save=False)
     #plot_estimations_as_hist_agg(all_results, file_name)
 
-    main(n_runs=5)
+    #main(n_runs=20)
 
     #multi_processing(num_cores=1, n_runs=1)
     #multi_processing(num_cores=60, n_runs=200)
