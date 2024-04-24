@@ -1139,7 +1139,7 @@ def experiment(resilience_scenario):
     time_series = time_series_clean_up(time_series, option='interpolation_linear')
 
     # PRINT TIME SERIES
-    #plot_time_series(time_series, resilience_scenario['disruption_moment'])
+    plot_time_series(time_series, resilience_scenario['disruption_moment'])
 
     # CALCULATE ACTUAL RESILIENCE MEASURES
     resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
@@ -1160,7 +1160,7 @@ def experiment(resilience_scenario):
         return None
 
 
-def calc_CI_hits(results):
+def calc_CI_hits(results, option: str = 'CI_hits'):
 
     output = {
         'time_to_impact': [],
@@ -1533,12 +1533,15 @@ def set_simulation_sensitivity_parameters():
         # 'windowing': [40],
         # 'model_option': ['zahoransky'],
         # 'model_complexity': ['complex']
-        'arrival_rate': [0.9, 1.2, 1.5, 1.8, 2.1],
-        'windowing': [15, 20, 25, 30, 35, 40, 45, 50],
-        'model_option': ['simple_model', 'middle_model', 'zahoransky'],
-        'model_complexity': ['simple', 'middle', 'complex', 'zahoransky'],
-        #'model_option': ['zahoransky'],
-        #'model_complexity': ['zahoransky'],
+
+        #'arrival_rate': [0.9, 1.2, 1.5, 1.8, 2.1],
+        #'windowing': [15, 20, 25, 30, 35, 40, 45, 50],
+        #'model_option': ['simple_model', 'middle_model', 'zahoransky'],
+        #'model_complexity': ['simple', 'middle', 'complex', 'zahoransky'],
+        'arrival_rate': [0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1],
+        'windowing': [5, 10, 15, 20, 25, 30, 35, 40, 45, 50],
+        'model_option': ['linear_1'],
+        'model_complexity': ['deterministic_1'],
     }
     simulation_parameter_combinations = list(product(
         simulation_parameters['arrival_rate'],
