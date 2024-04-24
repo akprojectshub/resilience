@@ -40,6 +40,13 @@ def visualize_network(routing_matrix):
 
     return None
 
+def generate_linear_routing_matrix(num_nodes: int = None):
+    matrix = [[0] * n for _ in range(n)]  # Create an n x n matrix filled with zeros
+    for i in range(n-1):
+        matrix[i][i+1] = 1
+    return matrix
+
+
 def generate_random_routing_matrix(num_nodes: int = None) -> np.ndarray:
     """
     Generates a routing matrix representing the probabilities of routing from one node to another.
@@ -92,7 +99,9 @@ def generate_random_routing_matrix(num_nodes: int = None) -> np.ndarray:
     return routing_matrix.tolist()
 
 
+
 def define_routing_matrix(option: str = 'zahoransky'):
+
 
     if option == 'simple_model':
         routing_matrix = [
@@ -134,6 +143,13 @@ def define_routing_matrix(option: str = 'zahoransky'):
             [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
             [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
             [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]]
+    elif option.split('_')[0] == 'linear':
+        num_nodes = int(option.split('_')[1])
+        routing_matrix = generate_linear_routing_matrix(num_nodes)
+
+    elif option.split('_')[0] == 'random':
+        num_nodes = int(option.split('_')[1])
+        routing_matrix = generate_random_routing_matrix(num_nodes)
     else:
         routing_matrix = generate_random_routing_matrix()
 
@@ -417,14 +433,6 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
     return result_df
 
 
-def generate_process_model(resilience_scenario):
-
-    model_option = resilience_scenario['process_model']
-    routing_matrix = define_routing_matrix(resilience_scenario, model_option)
-
-    return routing_matrix
-
-
 def plot_time_series(time_series, shock_moment = None):
     fig, axes = plt.subplots(nrows=len(time_series.columns), ncols=1, figsize=(10, 8))
 
@@ -509,13 +517,28 @@ def define_max_duration_for_triangular_dist(option):
     return max_duration
 
 def define_service_rates(routing_matrix, complexity: str = 'zahoransky'):
+    num_nodes = len(routing_matrix)
 
-    if complexity != 'zahoransky':
-        num_nodes = len(routing_matrix)
-        triangular_shaping = [0, 0.5, 1]
+    if complexity.split('_')[0] == 'deterministic':
+        duration = int(complexity.split('_')[1])
+        service_rates = [ciw.dists.Deterministic(value=duration)] * num_nodes
+
+    elif complexity.split('_')[0] == 'triangular':
+        triangular_shaping = [0, 1, 2]
         max_duration = define_max_duration_for_triangular_dist(complexity)
         parameters = [item * max_duration for item in triangular_shaping]
         service_rates = [ciw.dists.Triangular(lower=parameters[0], mode=parameters[1], upper=parameters[2])] * num_nodes
+
+    elif complexity.split('_')[0] == 'normal':
+        mu = float(complexity.split('_')[1])
+        sigma = float(complexity.split('_')[2])
+        service_rates = [ciw.dists.Normal(mean=mu, sd=sigma)] * num_nodes
+
+    elif complexity.split('_')[0] == 'lognormal':
+        mu = float(complexity.split('_')[1])
+        sigma = float(complexity.split('_')[2])
+        service_rates = [ciw.dists.Normal(mean=mu, sd=sigma)] * num_nodes
+
     elif complexity == 'zahoransky':
         service_rates = [
             ciw.dists.Lognormal(mean=0.2, sd=0.4),
@@ -1640,7 +1663,7 @@ if __name__ == "__main__":
     #plot_estimations_as_hist(all_results, file_name, plot=True, save=False)
     #plot_estimations_as_hist_agg(all_results, file_name)
 
-    #main(n_runs=20)
+    main(n_runs=5)
 
     #multi_processing(num_cores=1, n_runs=1)
     #multi_processing(num_cores=60, n_runs=200)
