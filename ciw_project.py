@@ -41,8 +41,9 @@ def visualize_network(routing_matrix):
     return None
 
 def generate_linear_routing_matrix(num_nodes: int = None):
-    matrix = [[0] * n for _ in range(n)]  # Create an n x n matrix filled with zeros
-    for i in range(n-1):
+
+    matrix = [[0] * num_nodes for _ in range(num_nodes)]  # Create an n x n matrix filled with zeros
+    for i in range(num_nodes-1):
         matrix[i][i+1] = 1
     return matrix
 
