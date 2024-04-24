@@ -172,7 +172,7 @@ def plot_histogram(data: list):
 
 def simulate_network(network, sim_time, seed: int = 1):
     recs_all = []
-    ciw.seed(seed)
+    ciw.seed(random.randint(0, 999999))
     Q = ciw.Simulation(network, tracker=ciw.trackers.SystemPopulation())
     Q.simulate_until_max_time(sim_time)
     recs = Q.get_all_records()
