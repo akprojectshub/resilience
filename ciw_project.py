@@ -1447,57 +1447,45 @@ def calc_agg_point_deviation(all_results):
 
     return df.T
 
-def resutls_aggregation(results, folder_name=None):
+def resutls_aggregation(results, folder_name=None, remove_outliers=False):
 
-    output_hist, output_CI = get_hist_and_CI(results, remove_outliers=[False, None, None])
-    output_hist_filtered, output_CI_filtered = get_hist_and_CI(results, remove_outliers=[True, 'iqr', 1.0])
+    if remove_outliers:
+        output_hist_filtered, output_CI_filtered = get_hist_and_CI(results, remove_outliers=[remove_outliers, 'iqr', 1.0])
+    else:
+        output_hist, output_CI = get_hist_and_CI(results, remove_outliers=[remove_outliers, None, None])
 
     #histogram_with_master_CI(output_hist, output_CI, folder_name, plot=False, save=True)
     #histogram_with_minor_CI(output_hist, output_CI, folder_name, plot=False, save=True)
     #boxplot_with_master_CI(output_hist, output_CI, folder_name, plot=False, save=True)
 
-    filtering_group = {'off': [output_hist, output_CI], 'on': [output_hist_filtered, output_CI_filtered]}
-
     # MEASURE: count how many times CI covers the actual values
     output_CI_hits_df = calc_CI_hits(results)
-    output_CI_hits_df['filtering'] = 'na'
-    output_CI_hits_df['type'] = 'na'
 
     combined_dfs = [output_CI_hits_df]
-    for group in filtering_group.keys():
-        output_hist, output_CI = filtering_group[group]
 
-        # MEASURE: Calculate point deviation
-        output_agg_point_deviation = calc_agg_point_deviation(results)
-        #output_agg_point_deviation.index = output_agg_point_deviation.index + '_' + group
-        output_agg_point_deviation['filtering'] = group
-        output_agg_point_deviation['type'] = 'PointDeviation'
 
-        # MEASURE: Get master CI overlap ration for each measure
-        output_agg_CI_overlap_df = calc_CI_overlap(output_CI)
-        #output_agg_CI_overlap_df.index = output_agg_CI_overlap_df.index + '_' + group
-        output_agg_CI_overlap_df['filtering'] = group
-        output_agg_CI_overlap_df['type'] = 'ConfidenceInterval'
+    # MEASURE: Calculate point deviation
+    output_agg_point_deviation = calc_agg_point_deviation(results)
 
-        # MEASURE: CI coverage of the distribution
-        output_agg_CI_dist_coverage_df = calc_CI_dist_coverage(output_hist, output_CI)
-        #output_agg_CI_dist_coverage_df.index = output_agg_CI_dist_coverage_df.index + '_' + group
-        output_agg_CI_dist_coverage_df['filtering'] = group
-        output_agg_CI_dist_coverage_df['type'] = 'ConfidenceInterval'
+    # MEASURE: Get master CI overlap ration for each measure
+    #output_agg_CI_overlap_df = calc_CI_overlap(output_CI)
 
-        joint = [output_agg_CI_overlap_df, output_agg_CI_dist_coverage_df, output_agg_point_deviation]
+    # MEASURE: CI coverage of the distribution
+    #output_agg_CI_dist_coverage_df = calc_CI_dist_coverage(output_hist, output_CI)
 
-        # Append results to combined_dfs
-        combined_dfs.extend(joint)
-
-    combined_df = pd.concat(combined_dfs, ignore_index=False)
-
+    combined_df = pd.concat([output_CI_hits_df, output_agg_point_deviation], ignore_index=False)
+    combined_df['filtering'] = remove_outliers
     return combined_df
 
 
 def main(n_runs: int = 20):
-    resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals')
-
+    folder_name = create_output_folder()
+    resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals',
+                                                  process_model='linear_1',
+                                                  process_complexity='deterministic_1',
+                                                  windowing=30,
+                                                  arrival_rate_pick=1.5
+                                                  )
     all_results = pd.DataFrame()
 
     # RUN SEVERAL EXPERIMENTS
