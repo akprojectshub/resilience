@@ -1640,23 +1640,23 @@ if __name__ == "__main__":
     start_time = time()
 
 
-    # folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240422_193913_sensitivity_full_100')
-    # all_results = pd.read_csv(os.path.join(folder_name, 'results_only_zahoransky.csv'))
-    # all_results_grouped = all_results.groupby(['arrival_rate', 'windowing', 'process_model', 'process_complexity'])
-    # all_output = pd.DataFrame()
-    # for group_name, data in all_results_grouped:
-    #     print(group_name)
-    #     arrival_rate, windowing, process_model, process_complexity= group_name
-    #     #path_to_file = os.path.join(folder_name, f'results_{group_name}.csv')
-    #     output = resutls_aggregation(data)
-    #     output.reset_index(inplace=True)
-    #     output['arrival_rate'] = arrival_rate
-    #     output['windowing'] = windowing
-    #     output['process_model'] = process_model
-    #     output['process_complexity'] = process_complexity
-    #     all_output = pd.concat([all_output, output])
-    #
-    # all_output.to_csv(f"{folder_name}/results_aggregated_only_zahoransky.csv", index=True)
+    folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240425_sensitivity analysis_full')
+    all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
+    all_results_grouped = all_results.groupby(['arrival_rate', 'windowing', 'process_model', 'process_complexity'])
+    all_output = pd.DataFrame()
+    for group_name, data in all_results_grouped:
+        print(group_name)
+        arrival_rate, windowing, process_model, process_complexity= group_name
+        #path_to_file = os.path.join(folder_name, f'results_{group_name}.csv')
+        output = resutls_aggregation(data)
+        output.reset_index(inplace=True)
+        output['arrival_rate'] = arrival_rate
+        output['windowing'] = windowing
+        output['process_model'] = process_model
+        output['process_complexity'] = process_complexity
+        all_output = pd.concat([all_output, output])
+
+    all_output.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
 
     #plot_estimations_as_hist(all_results, file_name, plot=True, save=False)
     #plot_estimations_as_hist_agg(all_results, file_name)
@@ -1665,7 +1665,7 @@ if __name__ == "__main__":
 
     #multi_processing(num_cores=1, n_runs=1)
     #multi_processing(num_cores=60, n_runs=200)
-    run_sensitivity_simulation(num_cores=50, n_runs=100)
+    #run_sensitivity_simulation(num_cores=50, n_runs=100)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
