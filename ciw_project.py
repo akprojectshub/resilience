@@ -1573,9 +1573,9 @@ def set_simulation_sensitivity_parameters():
     # remove combination of complexity zahoransky with model option not zahoransky
     simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations if not (item[-1] == 'zahoransky' and item[-2] != 'zahoransky')]
     # Remove combination where normal arrival rate > processing time
-    simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations_keep if not item[1] > float(item[-2].split('_')[-1])]
+    simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations_keep if item[1] <= float(item[-2].split('_')[-1])]
     # Remove combination where picked arrival rate <= normal arrival rate.
-    simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations_keep if not item[0] <= item[1]]
+    simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations_keep if item[0] > item[1]]
 
     return simulation_parameter_combinations_keep, list(simulation_parameters.keys())
 
@@ -1594,7 +1594,7 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
     all_results = pd.DataFrame()
 
     simulation_parameter_combinations, sensitivity_par = set_simulation_sensitivity_parameters()
-    for specific_sim_setting in simulation_parameter_combinations:
+    for i, specific_sim_setting in enumerate(simulation_parameter_combinations):
 
         picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, disruption_size = specific_sim_setting
         resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals',
@@ -1611,6 +1611,7 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
               f"windowing: {resilience_scenario['windowing']}")
         results = multi_processing(resilience_scenario, num_cores=num_cores, n_runs=n_runs)
         all_results = pd.concat([all_results, results], ignore_index=True)
+        all_results.to_csv(f"{folder_name}/results_tenmp_{i}_{len(simulation_parameter_combinations)}.csv")
 
     all_results.to_csv(f"{folder_name}/results.csv")
 
@@ -1648,10 +1649,12 @@ def multi_processing(resilience_scenario, num_cores=None, n_runs=100):
             if results is not None:
                 results['experiment_id'] = len(all_results) / len(results) + 1
                 results['disruption_type'] = resilience_scenario['disruption_type']
-                results['arrival_rate'] = resilience_scenario['arrivals']['rates'][1]
+                results['picked_arrival_rate'] = resilience_scenario['arrivals']['rates'][1]
+                results['normal_arrival_rate'] = resilience_scenario['arrivals']['rates'][0]
                 results['windowing'] = resilience_scenario['windowing']
                 results['process_model'] = resilience_scenario['process_model']
                 results['process_complexity'] = resilience_scenario['process_complexity']
+                results['disruption_size'] = resilience_scenario['disruption_size']
                 all_results = pd.concat([all_results, results], ignore_index=True)
 
     return all_results
@@ -1670,20 +1673,24 @@ if __name__ == "__main__":
     start_time = time()
 
 
-    # folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240424_150416_testing_one_activity_model')
+    # folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240426_174319_testing_simple_models')
     # all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
-    # all_results_grouped = all_results.groupby(['arrival_rate', 'windowing', 'process_model', 'process_complexity'])
+    # columns = ['arrival_rate', 'normal_arrival_rate', 'windowing', 'process_model', 'process_complexity', 'disruption_size']
+    # all_results_grouped = all_results.groupby()
     # all_output = pd.DataFrame()
     # for group_name, data in all_results_grouped:
     #     print(group_name)
-    #     arrival_rate, windowing, process_model, process_complexity= group_name
+    #     picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, disruption_size = specific_sim_setting
     #     #path_to_file = os.path.join(folder_name, f'results_{group_name}.csv')
     #     output = resutls_aggregation(data)
     #     output.reset_index(inplace=True)
-    #     output['arrival_rate'] = arrival_rate
+    #
+    #     output['disruption_type'] = picked_arrival_rate
+    #     output['arrival_rate'] = normal_arrival_rate
     #     output['windowing'] = windowing
     #     output['process_model'] = process_model
     #     output['process_complexity'] = process_complexity
+    #     output['disruption_size'] = disruption_size
     #     all_output = pd.concat([all_output, output])
     #
     # all_output.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
