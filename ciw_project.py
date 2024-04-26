@@ -567,7 +567,9 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
                             process_model: str = 'zahoransky',
                             process_complexity: str = 'zahoransky',
                             windowing: int = 40,
-                            arrival_rate_pick: float = 1.8):
+                            pick_arrival_rate: float = 1.8,
+                            normal_arrival_rate: float = 0.3,
+                            disruption_size: float = 3.0):
 
     resilience_scenario = {'process_model': process_model,
                            'routing_matrix': None,
@@ -579,81 +581,29 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
                            'server_schedule': 1,
                            'windowing': windowing,
                            'tol_level_act': 3,
-                           'tol_level_est': 0.1,
+                           'tol_level_est': 0.001,
                            'disruption': str,
                            'disruption_moment': int,
-                           'disruption_size': 0.0,
+                           'disruption_size': disruption_size,
                            'forecast_horizon': 0.1,
                            'kpi': "case_lead_time",
                            }
 
     resilience_scenario['routing_matrix'] = define_routing_matrix(resilience_scenario['process_model'])
     resilience_scenario['service_rate'] = define_service_rates(resilience_scenario['routing_matrix'], process_complexity)
+    #visualize_network(resilience_scenario['routing_matrix'])
 
     if disruption_type == 'disruption_in_arrivals':
         resilience_scenario['disruption_type'] = 'case_arrivals'
-        resilience_scenario['arrivals'] = {'rates': [0.3, arrival_rate_pick, 0.3],  # or 0.4
+        #resilience_scenario['disruption_type'] = 'case_active'
+
+        resilience_scenario['arrivals'] = {'rates': [normal_arrival_rate, pick_arrival_rate, normal_arrival_rate],  # or 0.4
                                             'endpoints': [5000, 5000+resilience_scenario['windowing'], 10000],
                                             'max_sample_date': 10000}
         shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing'] + 1
         resilience_scenario['disruption_moment'] = shock_index
     else:
         ValueError("Invalid disruption scenario. Choose 'disruption_in_arrivals' or 'no_disruption'")
-
-
-
-
-    # if option == 'disruption_in_arrivals':
-    #     resilience_scenario = {'process_model': 'zahoransky',
-    #                            'arrivals': {'rates': [0.3, 1.5, 0.3],  # or 0.4
-    #                                         'endpoints': [5000, 5030, 10000],
-    #                                         #'endpoints': [10000, 10010, 20000],
-    #                                         'max_sample_date': 10000},
-    #                            'service_rate': service_rate,
-    #                            'server_schedule': 1,
-    #                            'windowing': 30,
-    #                            #'windowing': 80,
-    #                            'tol_level_act': 3,
-    #                            'tol_level_est': 0.1,
-    #                            'disruption': ['case_arrivals'],
-    #                            'disruption_size': ['na'],
-    #                            'forecast_horizon': 0.1,
-    #                            ResilienceScenarioSets.kpi.value: ["case_lead_time"],
-    #                            }
-    #
-    # elif option == 'disruption_in_resources':
-    #     resilience_scenario = {'process_model': 'zahoransky',
-    #                             'arrivals': {'rates': [4, 4, 4],
-    #                                         'endpoints': [1500, 1520, 2000],
-    #                                         'max_sample_date': 3000},
-    #                            #'service_rate': TimeDependentServiceRate(),
-    #                            'service_rate': service_rate,
-    #                            'server_schedule': ciw.Schedule(schedule=[[3, 100], [0, 200]]),
-    #                            #'server_schedule': 3,
-    #                            'windowing': 30,
-    #                            'tol_level': 2,
-    #                            'disruption': ['active_servers'],
-    #                            'disruption_size': ['na'],
-    #                            'forecast_horizon': 0.5,
-    #                            ResilienceScenarioSets.kpi.value: ["case_lead_time"],
-    #                            }
-    # else:
-    #     resilience_scenario = {'process_model': 'zahoransky',
-    #                             'arrivals': {'rates': [0.3, 0.3, 0.3], # or 0.4
-    #                                         'endpoints': [5000, 5100, 10000],
-    #                                         'max_sample_date': 10000},
-    #                            'service_rate': service_rate,
-    #                            'server_schedule': 1,
-    #                            'windowing': 30, #or 10
-    #                            'tol_level': 0.5,
-    #                            'disruption': ['no_disruption'],
-    #                            'disruption_size': ['na'],
-    #                            'forecast_horizon': 0.5,
-    #                            ResilienceScenarioSets.kpi.value: ["case_lead_time"],
-    #                            }
-
-
-
 
     return resilience_scenario
 
@@ -836,9 +786,8 @@ def resilience_analysis_standard(resilience_scenario,
     forecast_horizon_max = int(round(opt_model.nobs * forecast_horizon, 0))
     opt_irf, ir_analysis_successful = get_irf_analysis(opt_model, forecast_horizon_max)
 
-    #opt_irf.plot(impulse='case_arrivals', response="case_lead_time")
-    #opt_irf.plot(impulse='case_lead_time', response="case_lead_time")
-
+    opt_irf.plot(impulse='case_arrivals', response="case_lead_time")
+    #opt_irf.plot(impulse='case_active', response="case_lead_time")
     plt.show()
 
     data_before_disruption = get_opt_model_data_before(all_diagnostics, all_models)
@@ -849,8 +798,6 @@ def resilience_analysis_standard(resilience_scenario,
         tol_deviation = get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level)
         # ERROR in the line below: TypeError: can't multiply sequence by non-int of type 'float'
         feature_impulse_shocks = {key: value * resilience_scenario['disruption_size'] for key, value in feature_impulse_shocks.items()}
-        # TODO: WIP check if this step needs to be omitted
-        #feature_impulse_shocks = {key: value * std_lead_time for key, value in feature_impulse_shocks.items()}
         irf_values_scaled = rescale_response_values(irf_values, feature_impulse_shocks)
         irf_stderr_scaled = rescale_response_values(irf_stderr, feature_impulse_shocks)
         resilience_measures = get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario)
@@ -896,12 +843,11 @@ def fit_VAR_models(time_series, resilience_scenario):
     # Define the shock moment
     shock_index = resilience_scenario['disruption_moment']
 
-
     # Define data before and after the disruption
     data_before_disruption = time_series.loc[:shock_index-1]
 
     # Apply our approach to find optimal VAR model
-    percentiles = [0.01, 0.05, 0.1, 0.15, 0.2]
+    percentiles = [0.0, 0.01, 0.05, 0.1, 0.15, 0.2]
     #percentiles = [0.0]
     trends = ['n', 'c', 'ct']
     only_base_feature = False
@@ -911,22 +857,28 @@ def fit_VAR_models(time_series, resilience_scenario):
     all_models = []
     model_id = 1
 
-    all_feature_combinations = generate_feature_combinations(feature_names, must_features=['case_arrivals'], only_base=only_base_feature)
+    all_feature_combinations = generate_feature_combinations(feature_names, must_features=[resilience_scenario['disruption_type']], only_base=only_base_feature)
     for percentile in percentiles:
         data = warm_up_and_cool_down_detection(data_before_disruption, percentile)
         for feature_combinations in all_feature_combinations:
             data_selected = data[feature_combinations]
             for trend in trends:
-                try:
+                #try:
                     model_fitted = VAR(data_selected).fit(ic='aic', verbose=False, trend=trend)
                     model_id += 1
                     all_models.append([model_id, model_fitted, data_before_disruption])
                     diagnostics = model_diagnostics(model_fitted, trend, percentile, model_id)
                     all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
-                except:
-                    continue
+                #except:
+                #    continue
 
     return all_models, all_diagnostics
+
+
+def save_dict_to_text(dictionary, folder_name):
+    with open(f"{folder_name}/resilience_scenario.txt", 'w') as file:
+        for key, value in dictionary.items():
+            file.write(f"{key}: {value}\n")
 
 
 def calc_resilience_measures_estimated(time_series, resilience_scenario):
@@ -960,7 +912,8 @@ def set_disruption_magnitude(time_series, resilience_scenario):
 
     avg_before_disruption = data_before_disruption[disruption_feature].mean()
     std_before_disruption = data_before_disruption[disruption_feature].std()
-    tol_deviation = std_before_disruption * resilience_scenario['tol_level_act']
+    tol_deviation = std_before_disruption * resilience_scenario['tol_level_est']
+    tol_deviation = 0
     lead_time_upper_threshold = avg_before_disruption + tol_deviation
 
     deviation_periods_index = [i for i, v in enumerate(data_after_disruption[disruption_feature].values) if v > lead_time_upper_threshold]
@@ -969,12 +922,13 @@ def set_disruption_magnitude(time_series, resilience_scenario):
     if deviation_periods_value_relevant:
         _, max_deviation_value = max(enumerate(deviation_periods_value_relevant), key=lambda x: abs(x[1]))
         deviation_in_std = (max_deviation_value - avg_before_disruption) / std_before_disruption
+        deviation_in_std = (max_deviation_value - avg_before_disruption)
         resilience_scenario['disruption_size'] = deviation_in_std
 
     return resilience_scenario
 
 
-def process_resilience_data(resilience_measures_actual, resilience_measures_estimated):
+def process_resilience_data(resilience_measures_actual, resilience_measures_estimated, resilience_scenario):
     resilience_measures_actual['impulse_feature'] = 'case_arrivals_actual'
     resilience_measures_actual['estimate_type'] = 'as_is'
 
@@ -982,7 +936,7 @@ def process_resilience_data(resilience_measures_actual, resilience_measures_esti
     #resilience_measures_actual.update({'impulse_feature': 'case_arrivals_actual', 'estimate_type': 'as_is'})
 
     # Filter DataFrame based on condition
-    resilience_measures_estimated_arrivals = resilience_measures_estimated[resilience_measures_estimated['impulse_feature'] == 'case_arrivals']
+    resilience_measures_estimated_impulse = resilience_measures_estimated[resilience_measures_estimated['impulse_feature'] == resilience_scenario['disruption_type']]
 
     # Define common column lists
     common_columns = ['impulse_feature', 'tol_level', 'tol_deviation']
@@ -990,9 +944,9 @@ def process_resilience_data(resilience_measures_actual, resilience_measures_esti
     column_rel_exp = common_columns + ['time_to_impact', 'time_to_recover', 'recovery_time', 'maximum_impact', 'max_impact_moment', 'cum_loss']
     column_rel_lower = common_columns + ['lower_time_to_impact', 'lower_time_to_recover', 'lower_recovery_time', 'lower_maximum_impact', 'lower_max_impact_moment', 'lower_cum_loss']
 
-    a = resilience_measures_estimated_arrivals[column_rel_upper]
-    b = resilience_measures_estimated_arrivals[column_rel_exp]
-    c = resilience_measures_estimated_arrivals[column_rel_lower]
+    a = resilience_measures_estimated_impulse[column_rel_upper]
+    b = resilience_measures_estimated_impulse[column_rel_exp]
+    c = resilience_measures_estimated_impulse[column_rel_lower]
     a = a.rename(columns=dict(zip(a.columns, b.columns)))
     b = b.rename(columns=dict(zip(b.columns, b.columns)))
     c = c.rename(columns=dict(zip(c.columns, b.columns)))
@@ -1113,7 +1067,7 @@ def time_series_clean_up(time_series, option: str = 'drop'):
 
 
 def run_experiment(resilience_scenario):
-    max_runs = 20
+    max_runs = 5
     run = 0
     while run < max_runs:
         result = experiment(resilience_scenario)
@@ -1128,6 +1082,15 @@ def run_experiment(resilience_scenario):
 
 
 def experiment(resilience_scenario):
+
+    resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals',
+                                                  process_model='linear_1',
+                                                  process_complexity='deterministic_1',
+                                                  windowing=35,
+                                                  pick_arrival_rate=1.0,
+                                                  normal_arrival_rate=1.0
+                                                  )
+
     # DEFINE PROCESS NETWORK
     network = create_network(resilience_scenario)
     # SIMULATE PROCESS
@@ -1145,15 +1108,18 @@ def experiment(resilience_scenario):
     resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
 
     # ESTIMATE DISRUPTION MAGNITUDE
-    resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
-    if resilience_scenario['disruption_size'] == 0.0:
-        print(f"No disruption impact detected")
-        return None
+    #resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
+    # if resilience_scenario['disruption_size'] == 0.0:
+    #     print(f"No disruption impact detected")
+    #     return None
+
     # CALCULATE ESTIMATED RESILIENCE MEASURES
     resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
     if not resilience_measures_estimated.empty:
-        combined_resilience_results = process_resilience_data(resilience_measures_actual, resilience_measures_estimated)
+        print(f"desruption: {resilience_scenario['disruption_size']}")
+        combined_resilience_results = process_resilience_data(resilience_measures_actual, resilience_measures_estimated, resilience_scenario)
         combined_resilience_results['disruption_size'] =  resilience_scenario['disruption_size']
+
         return combined_resilience_results
     else:
         print(f"No adequate model found!")
@@ -1182,7 +1148,7 @@ def calc_CI_hits(results, option: str = 'CI_hits'):
             elif option == 'CI_hits_u':
                 is_within_range = 1 if as_is_value <= upper_value else 0
             elif option == 'CI_hits_l':
-                is_within_range = 1 if lower_value <= as_is_value else 0
+                is_within_range = 1 if as_is_value <= lower_value else 0
             else:
                 ValueError(f"Wrong option {option}. Use CI_hits, CI_hits_u, or CI_hits_l")
             output[measure].append(is_within_range)
@@ -1436,6 +1402,38 @@ def remove_outliers_from_data(data, method='iqr', factor=1.5):
         raise ValueError("Invalid method. Choose 'iqr', 'std', or 'mad'.")
 
 
+def calc_MAPE(all_results):
+
+    measure_types = ['upper', 'expected', 'lower']
+
+    df = pd.DataFrame()
+    averages_df = all_results.groupby('estimate_type').agg({
+        'time_to_impact': list,
+        'recovery_time': list,
+        'maximum_impact': list,
+        'cum_loss': list
+    })
+    from sklearn.metrics import mean_absolute_percentage_error
+
+    result = []
+    for resilience_measure in ['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']:
+        for measure_type in measure_types:
+            actual = np.array(averages_df.loc['as_is', resilience_measure])
+            forecast = np.array(averages_df.loc[measure_type, resilience_measure])
+            sum_actual = sum(actual)
+            weighted_mape = round(sum(np.abs(forecast - actual)) / sum(actual) * 100 , 2)
+            result.append([resilience_measure, 'wMAPE_' + measure_type, weighted_mape])
+
+    # Convert the list of lists into a DataFrame
+    df = pd.DataFrame(result, columns=['Metric', 'Category', 'Value'])
+
+    # Transpose the DataFrame
+    df = df.pivot(index='Category', columns='Metric', values='Value')
+    df = df.loc[:,['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']]
+    return df
+
+
+
 def calc_agg_point_deviation(all_results):
     agg_focus = ['mean', 'median']
     measure_types = ['upper', 'expected', 'lower']
@@ -1474,24 +1472,34 @@ def resutls_aggregation(results, folder_name=None, remove_outliers=False):
     # MEASURE: Calculate point deviation
     output_agg_point_deviation = calc_agg_point_deviation(results)
 
+    # MEASURE: Calculate point deviation
+    output_agg_MAPE = calc_MAPE(results)
+
+
+
     # MEASURE: Get master CI overlap ration for each measure
     #output_agg_CI_overlap_df = calc_CI_overlap(output_CI)
 
     # MEASURE: CI coverage of the distribution
     #output_agg_CI_dist_coverage_df = calc_CI_dist_coverage(output_hist, output_CI)
 
-    combined_df = pd.concat([output_CI_hits_df, output_CI_hits_df_u, output_CI_hits_df_l, output_agg_point_deviation], ignore_index=False)
+    combined_df = pd.concat([output_CI_hits_df,
+                             output_CI_hits_df_u,
+                             output_CI_hits_df_l,
+                             output_agg_point_deviation,
+                             output_agg_MAPE], ignore_index=False)
     combined_df['filtering'] = remove_outliers
     return combined_df
 
 
 def main(n_runs: int = 20):
-    folder_name = create_output_folder()
     resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals',
                                                   process_model='linear_1',
                                                   process_complexity='deterministic_1',
-                                                  windowing=30,
-                                                  arrival_rate_pick=1.5
+                                                  windowing=35,
+                                                  pick_arrival_rate=1.2,
+                                                  normal_arrival_rate=0.1,
+                                                  disruption_size=3.0
                                                   )
     all_results = pd.DataFrame()
 
@@ -1500,13 +1508,17 @@ def main(n_runs: int = 20):
         print(f"Experiment: {exp_id}")
         # DEFINE RESILIENCE SCENARIO
         results = run_experiment(resilience_scenario)
-        results['experiment_id'] = len(all_results) / len(results) + 1
-        all_results = pd.concat([all_results, results], ignore_index=True)
+        if results is not None:
+            results['experiment_id'] = len(all_results) / len(results) + 1
+            all_results = pd.concat([all_results, results], ignore_index=True)
 
     #all_results.to_csv(f"{folder_name}/results.csv")
     # CALCULATE AGGREGATED RESILIENCE MEASURES
     all_results_agg = resutls_aggregation(all_results)
-    print(all_results_agg)
+    folder_name = create_output_folder()
+    all_results_agg.to_csv(f"{folder_name}/results_aggregated_testing.csv", index=True)
+    save_dict_to_text(resilience_scenario, folder_name)
+    print(all_results_agg['maximum_impact'])
     plot_estimations_as_hist(all_results, folder_name, plot=True, save=False)
     plot_estimations_as_hist_agg(all_results, folder_name, plot=True, save=False)
 
@@ -1527,6 +1539,10 @@ def update_simulation_scenario(resilience_scenario, specific_sim_setting):
 
 
 def set_simulation_sensitivity_parameters():
+    duration_and_model_size = [1, 2, 3]
+
+    model_options = ['linear_' + str(item) for item in duration_and_model_size]
+    model_complexities = ['deterministic_' + str(item) for item in duration_and_model_size]
 
     simulation_parameters = {
         # 'arrival_rate': [1.8],
@@ -1538,19 +1554,28 @@ def set_simulation_sensitivity_parameters():
         #'windowing': [15, 20, 25, 30, 35, 40, 45, 50],
         #'model_option': ['simple_model', 'middle_model', 'zahoransky'],
         #'model_complexity': ['simple', 'middle', 'complex', 'zahoransky'],
-        'arrival_rate': [0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1],
-        'windowing': [5, 10, 15, 20, 25, 30, 35, 40, 45, 50],
-        'model_option': ['linear_1'],
-        'model_complexity': ['deterministic_1'],
+        'picked_arrival_rate': [0.4, 0.9, 1.4, 1.9],
+        'normal_arrival_rate': [0.4, 0.9, 1.4, 1.9],
+        'windowing': [25, 30, 35, 40],
+        'model_option': model_options,
+        'model_complexity': model_complexities,
+        'disruption_size': [2, 3, 4]
     }
     simulation_parameter_combinations = list(product(
-        simulation_parameters['arrival_rate'],
+        simulation_parameters['picked_arrival_rate'],
+        simulation_parameters['normal_arrival_rate'],
         simulation_parameters['windowing'],
         simulation_parameters['model_option'],
-        simulation_parameters['model_complexity']))
+        simulation_parameters['model_complexity'],
+        simulation_parameters['disruption_size'],
+    ))
 
     # remove combination of complexity zahoransky with model option not zahoransky
     simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations if not (item[-1] == 'zahoransky' and item[-2] != 'zahoransky')]
+    # Remove combination where normal arrival rate > processing time
+    simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations_keep if not item[1] > float(item[-2].split('_')[-1])]
+    # Remove combination where picked arrival rate <= normal arrival rate.
+    simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations_keep if not item[0] <= item[1]]
 
     return simulation_parameter_combinations_keep, list(simulation_parameters.keys())
 
@@ -1570,12 +1595,16 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
 
     simulation_parameter_combinations, sensitivity_par = set_simulation_sensitivity_parameters()
     for specific_sim_setting in simulation_parameter_combinations:
-        arrival_rate, windowing, process_model, process_complexity = specific_sim_setting
+
+        picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, disruption_size = specific_sim_setting
         resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals',
-                                                      process_model = process_model,
-                                                      process_complexity = process_complexity,
-                                                      windowing = windowing,
-                                                      arrival_rate_pick = arrival_rate)
+                                                      process_model=process_model,
+                                                      process_complexity=process_complexity,
+                                                      windowing=windowing,
+                                                      pick_arrival_rate=picked_arrival_rate,
+                                                      normal_arrival_rate=normal_arrival_rate,
+                                                      disruption_size=disruption_size
+                                                      )
         #resilience_scenario = update_simulation_scenario(resilience_scenario, specific_sim_setting)
         print(f"Set experiment for "
               f"arrivals: {resilience_scenario['arrivals']['rates'][1]} and "
@@ -1588,14 +1617,15 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
     all_results_grouped = all_results.groupby(sensitivity_par)
     all_output = pd.DataFrame()
     for group_name, data in all_results_grouped:
-        arrival_rate, windowing, model_option, model_complexity = group_name
-        #path_to_file = os.path.join(folder_name, f'results_{group_name}.csv')
+        picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, disruption_size = group_name
         output = resutls_aggregation(data)
         output.reset_index(inplace=True)
-        output['arrival_rate'] = arrival_rate
+        output['picked_arrival_rate'] = picked_arrival_rate
+        output['normal_arrival_rate'] = normal_arrival_rate
         output['windowing'] = windowing
         output['process_model'] = process_model
         output['process_complexity'] = process_complexity
+        output['disruption_size'] = disruption_size
         all_output = pd.concat([all_output, output])
 
     all_output.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
@@ -1640,23 +1670,23 @@ if __name__ == "__main__":
     start_time = time()
 
 
-    folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240425_sensitivity analysis_full')
-    all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
-    all_results_grouped = all_results.groupby(['arrival_rate', 'windowing', 'process_model', 'process_complexity'])
-    all_output = pd.DataFrame()
-    for group_name, data in all_results_grouped:
-        print(group_name)
-        arrival_rate, windowing, process_model, process_complexity= group_name
-        #path_to_file = os.path.join(folder_name, f'results_{group_name}.csv')
-        output = resutls_aggregation(data)
-        output.reset_index(inplace=True)
-        output['arrival_rate'] = arrival_rate
-        output['windowing'] = windowing
-        output['process_model'] = process_model
-        output['process_complexity'] = process_complexity
-        all_output = pd.concat([all_output, output])
-
-    all_output.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
+    # folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240424_150416_testing_one_activity_model')
+    # all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
+    # all_results_grouped = all_results.groupby(['arrival_rate', 'windowing', 'process_model', 'process_complexity'])
+    # all_output = pd.DataFrame()
+    # for group_name, data in all_results_grouped:
+    #     print(group_name)
+    #     arrival_rate, windowing, process_model, process_complexity= group_name
+    #     #path_to_file = os.path.join(folder_name, f'results_{group_name}.csv')
+    #     output = resutls_aggregation(data)
+    #     output.reset_index(inplace=True)
+    #     output['arrival_rate'] = arrival_rate
+    #     output['windowing'] = windowing
+    #     output['process_model'] = process_model
+    #     output['process_complexity'] = process_complexity
+    #     all_output = pd.concat([all_output, output])
+    #
+    # all_output.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
 
     #plot_estimations_as_hist(all_results, file_name, plot=True, save=False)
     #plot_estimations_as_hist_agg(all_results, file_name)
@@ -1665,7 +1695,7 @@ if __name__ == "__main__":
 
     #multi_processing(num_cores=1, n_runs=1)
     #multi_processing(num_cores=60, n_runs=200)
-    #run_sensitivity_simulation(num_cores=50, n_runs=100)
+    run_sensitivity_simulation(num_cores=50, n_runs=50)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
