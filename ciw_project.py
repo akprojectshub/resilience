@@ -833,10 +833,13 @@ def resilience_analysis_standard(resilience_scenario,
 
         report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
 
-        resilience_scenario['estimated_response'] = {}
-        resilience_scenario['estimated_response']['upper'] = irf_values_scaled_upper
-        resilience_scenario['estimated_response']['expected'] = irf_values_scaled
-        resilience_scenario['estimated_response']['lower'] = resilience_measures_lower
+        # swap upper and lower end values for the time_to_impact
+        report['upper_time_to_impact'], report['lower_time_to_impact'] = report['lower_time_to_impact'], report['upper_time_to_impact']
+
+        #resilience_scenario['estimated_response'] = {}
+        #resilience_scenario['estimated_response']['upper'] = irf_values_scaled_upper
+        #resilience_scenario['estimated_response']['expected'] = irf_values_scaled
+        #resilience_scenario['estimated_response']['lower'] = resilience_measures_lower
 
     else:
         resilience_measures = get_resilience_measure(None, 'failed', resilience_scenario)
@@ -929,7 +932,7 @@ def set_disruption_magnitude(time_series, resilience_scenario):
         _, max_deviation_value = max(enumerate(deviation_periods_value_relevant), key=lambda x: abs(x[1]))
         deviation_in_std = (max_deviation_value - avg_before_disruption) / std_before_disruption
         #deviation_in_std = (max_deviation_value - avg_before_disruption)
-        resilience_scenario['disruption_size'] = deviation_in_std
+        resilience_scenario['disruption_size'] = round(deviation_in_std,1)
 
     return resilience_scenario
 
@@ -961,7 +964,7 @@ def process_resilience_data(resilience_measures_actual, resilience_measures_esti
     c['estimate_type'] = 'lower'
 
     # Concatenate DataFrames
-    resilience_measures_combined = pd.concat([a, b, c, resilience_measures_actual], axis=0, keys=column_rel_exp)
+    resilience_measures_combined = pd.concat([resilience_measures_actual, a, b, c], axis=0, keys=column_rel_exp)
 
     # Reset index
     resilience_measures_combined.reset_index(drop=True, inplace=True)
@@ -1118,6 +1121,9 @@ def experiment(resilience_scenario):
         print(f"desruption: {resilience_scenario['disruption_size']}")
         combined_resilience_results = process_resilience_data(resilience_measures_actual, resilience_measures_estimated, resilience_scenario)
         combined_resilience_results['disruption_size'] =  round(resilience_scenario['disruption_size'],1)
+        if resilience_scenario['plot']:
+            print(combined_resilience_results.loc[:,['estimate_type', 'time_to_impact', 'recovery_time', 'disruption_size']])
+            print(combined_resilience_results.loc[:,['estimate_type', 'maximum_impact', 'cum_loss', 'disruption_size']])
 
         return combined_resilience_results
     else:
@@ -1517,6 +1523,9 @@ def main(n_runs: int = 20):
     # CALCULATE AGGREGATED RESILIENCE MEASURES
     all_results_agg = resutls_aggregation(all_results)
     all_results_agg.to_csv(f"{folder_name}/results_aggregated_testing.csv", index=True)
+    if resilience_scenario['plot']:
+        print(all_results_agg.loc[:, ['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']])
+
     save_dict_to_text(resilience_scenario, folder_name)
     plot_estimations_as_hist(all_results, folder_name, plot=True, save=False)
     #plot_estimations_as_hist_agg(all_results, folder_name, plot=True, save=False)
