@@ -928,7 +928,7 @@ def set_disruption_magnitude(time_series, resilience_scenario):
     if deviation_periods_value_relevant:
         _, max_deviation_value = max(enumerate(deviation_periods_value_relevant), key=lambda x: abs(x[1]))
         deviation_in_std = (max_deviation_value - avg_before_disruption) / std_before_disruption
-        deviation_in_std = (max_deviation_value - avg_before_disruption)
+        #deviation_in_std = (max_deviation_value - avg_before_disruption)
         resilience_scenario['disruption_size'] = deviation_in_std
 
     return resilience_scenario
