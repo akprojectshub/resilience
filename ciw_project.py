@@ -588,8 +588,8 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
                                         'max_sample_date': int},
                            'server_schedule': 1,
                            'windowing': windowing,
-                           'tol_level_act': 2,
-                           'tol_level_est': 0.01,
+                           'tol_level_act': 3,
+                           'tol_level_est': 0.1,
                            'disruption': str,
                            'disruption_moment': int,
                            'disruption_size': disruption_size,
@@ -1500,11 +1500,11 @@ def resutls_aggregation(results, folder_name=None, remove_outliers=False):
 
 def main(n_runs: int = 20):
     resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals',
-                                                  process_model='linear_3',
+                                                  process_model='linear_1',
                                                   process_complexity='deterministic_2',
-                                                  windowing=30,
-                                                  pick_arrival_rate=0.7,
-                                                  normal_arrival_rate=0.4,
+                                                  windowing=40,
+                                                  pick_arrival_rate=1.5,
+                                                  normal_arrival_rate=0.5,
                                                   #disruption_size=3.0
                                                   )
     all_results = pd.DataFrame()
@@ -1547,16 +1547,16 @@ def update_simulation_scenario(resilience_scenario, specific_sim_setting):
 
 
 def set_simulation_sensitivity_parameters():
-    model_option_list = [3]
+    model_option_list = [1,3,5]
     model_complexity_list = [2]
 
     model_options = ['linear_' + str(item) for item in model_option_list]
     model_complexities = ['deterministic_' + str(item) for item in model_complexity_list]
 
     simulation_parameters = {
-        'picked_arrival_rate': [0.6, 0.7, 0.8, 0.9],
-        'normal_arrival_rate':  [0.2, 0.3, 0.4, 0.5],
-        'windowing': [25, 30, 35, 40],
+        'picked_arrival_rate': [0.7, 0.9, 1.2, 1.5, 1.7, 2.0, 2.2, 2.5],
+        'normal_arrival_rate':  [0.5],
+        'windowing': [30, 35, 40, 45, 50],
         'process_model': model_options,
         'process_complexity': model_complexities,
         #'disruption_size': [2, 3, 4]
