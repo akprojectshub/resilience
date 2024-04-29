@@ -869,14 +869,14 @@ def fit_VAR_models(time_series, resilience_scenario):
         for feature_combinations in all_feature_combinations:
             data_selected = data[feature_combinations]
             for trend in trends:
-                #try:
+                try:
                     model_fitted = VAR(data_selected).fit(ic='aic', verbose=False, trend=trend)
                     model_id += 1
                     all_models.append([model_id, model_fitted, data_before_disruption])
                     diagnostics = model_diagnostics(model_fitted, trend, percentile, model_id)
                     all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
-                #except:
-                #    continue
+                except:
+                    continue
 
     return all_models, all_diagnostics
 
