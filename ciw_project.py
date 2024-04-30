@@ -449,7 +449,7 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
     # Define tolerated response deviation
     #tol_deviation = define_tolerated_actual_deviation(ts_before_shock, response_horizon, factor, resilience_scenario)
     tol_deviation = response_std * resilience_scenario['tol_level']
-    print(f"Normalized response_std actual: {response_std}, response_horizon: {response_horizon}")
+    #print(f"Normalized response_std actual: {response_std}, response_horizon: {response_horizon}")
 
     if resilience_scenario['plot']:
         plt.plot(ts_after_shock.case_lead_time.values, linestyle='-', label='Original')
@@ -630,7 +630,10 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
                             process_complexity: str = 'zahoransky',
                             windowing: int = 40,
                             pick_arrival_rate: float = 0.6,
-                            normal_arrival_rate: float = 0.3):
+                            normal_arrival_rate: float = 0.3,
+                            tol_level: float = 0.1,
+                            detrending: str = 'detrending_linear_past_3',
+                            forecast_horizon: float = 0.1):
 
     resilience_scenario = {'process_model': process_model,
                            'routing_matrix': None,
@@ -641,15 +644,15 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
                                         'max_sample_date': int},
                            'server_schedule': 1,
                            'windowing': windowing,
-                           'tol_level': 0.0,
+                           'tol_level': tol_level,
                            'disruption': str,
                            'disruption_moment': int,
                            'disruption_size_std': None,
                            'disruption_size': None,
-                           'forecast_horizon': 0.2,
+                           'forecast_horizon': forecast_horizon,
                            'kpi': "case_lead_time",
-                           'plot': True,
-                           'detrending': 'detrending_linear_past_3'
+                           'plot': False,
+                           'detrending': detrending
                            }
 
     resilience_scenario['routing_matrix'] = define_routing_matrix(resilience_scenario['process_model'])
@@ -866,7 +869,7 @@ def resilience_analysis_standard(resilience_scenario,
         resilience_scenario['detrending'])
 
     feature_impulse_shocks = dict(zip(data_before_disruption.columns, data_before_disruption.std()))
-    print(f"VAR model std: {feature_impulse_shocks['case_lead_time']}")
+    #print(f"VAR model std: {feature_impulse_shocks['case_lead_time']}")
     if ir_analysis_successful:
         irf_values, irf_stderr = get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario)
         tol_deviation = get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level)
@@ -1673,19 +1676,21 @@ def update_simulation_scenario(resilience_scenario, specific_sim_setting):
 
 
 def set_simulation_sensitivity_parameters():
-    model_option_list = [1,3,5]
+    model_option_list = [1]
     model_complexity_list = [2]
 
     model_options = ['linear_' + str(item) for item in model_option_list]
     model_complexities = ['deterministic_' + str(item) for item in model_complexity_list]
 
     simulation_parameters = {
-        'picked_arrival_rate': [0.7, 0.9, 1.2, 1.5, 1.7, 2.0, 2.2, 2.5],
+        'picked_arrival_rate': [0.7, 0.9, 1.1, 1.3, 1.5],
         'normal_arrival_rate':  [0.5],
-        'windowing': [30, 35, 40, 45, 50],
+        'windowing': [30], #[25, 30, 35, 40, 45, 50, 55, 60],
         'process_model': model_options,
         'process_complexity': model_complexities,
-
+        'detrending': ['detrending_linear_past_4', 'detrending_linear_past_3', 'detrending_linear_past_2'],
+        'tol_level': [0.1, 0.5, 1.0, 2.0],
+        'forecust_horizon': [0.05, 0.1, 0.15, 0.2]
     }
     simulation_parameter_combinations = list(product(
         simulation_parameters['picked_arrival_rate'],
@@ -1693,12 +1698,15 @@ def set_simulation_sensitivity_parameters():
         simulation_parameters['windowing'],
         simulation_parameters['process_model'],
         simulation_parameters['process_complexity'],
+        simulation_parameters['detrending'],
+        simulation_parameters['tol_level'],
+        simulation_parameters['forecust_horizon'],
     ))
 
     # remove combination of complexity zahoransky with model option not zahoransky
-    simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations if not (item[-1] == 'zahoransky' and item[-2] != 'zahoransky')]
+    simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations if not (item[3] == 'zahoransky' and item[4] != 'zahoransky')]
     # Remove combination where normal arrival rate > processing time
-    simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations_keep if item[1] <= float(item[-2].split('_')[-1])]
+    simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations_keep if item[1] <= float(item[4].split('_')[-1])]
     # Remove combination where picked arrival rate <= normal arrival rate.
     simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations_keep if item[0] > item[1]]
 
@@ -1719,15 +1727,17 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
 
     simulation_parameter_combinations, sensitivity_par = set_simulation_sensitivity_parameters()
     for i, specific_sim_setting in enumerate(simulation_parameter_combinations):
-        print(f"Set experiment for: {specific_sim_setting}")
-        picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity = specific_sim_setting
+        print(f"Set experiment {i} from {len(simulation_parameter_combinations)} for: {specific_sim_setting}")
+        picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecast_horizon = specific_sim_setting
         resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals',
                                                       process_model=process_model,
                                                       process_complexity=process_complexity,
                                                       windowing=windowing,
                                                       pick_arrival_rate=picked_arrival_rate,
                                                       normal_arrival_rate=normal_arrival_rate,
-                                                      #disruption_size=disruption_size
+                                                      detrending = detrending,
+                                                      tol_level = tol_level,
+                                                      forecast_horizon = forecast_horizon
                                                       )
         #resilience_scenario = update_simulation_scenario(resilience_scenario, specific_sim_setting)
         results = multi_processing(resilience_scenario, num_cores=num_cores, n_runs=n_runs)
@@ -1735,22 +1745,22 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
         all_results = pd.concat([all_results, results], ignore_index=True)
         #all_results.to_csv(f"{folder_name}/results_tenmp_{i}_{len(simulation_parameter_combinations)}.csv")
 
-    folder_name = create_output_folder()
-    all_results.to_csv(f"{folder_name}/results.csv")
-    all_results_grouped = all_results.groupby(sensitivity_par)
-    all_output = pd.DataFrame()
-    for group_name, data in all_results_grouped:
-        picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity = group_name
-        output = resutls_aggregation(data)
-        output.reset_index(inplace=True)
-        output['picked_arrival_rate'] = picked_arrival_rate
-        output['normal_arrival_rate'] = normal_arrival_rate
-        output['windowing'] = windowing
-        output['process_model'] = process_model
-        output['process_complexity'] = process_complexity
-        all_output = pd.concat([all_output, output])
-
-    all_output.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
+    # folder_name = create_output_folder()
+    # all_results.to_csv(f"{folder_name}/results.csv")
+    # all_results_grouped = all_results.groupby(sensitivity_par)
+    # all_output = pd.DataFrame()
+    # for group_name, data in all_results_grouped:
+    #     picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity = group_name
+    #     output = resutls_aggregation(data)
+    #     output.reset_index(inplace=True)
+    #     output['picked_arrival_rate'] = picked_arrival_rate
+    #     output['normal_arrival_rate'] = normal_arrival_rate
+    #     output['windowing'] = windowing
+    #     output['process_model'] = process_model
+    #     output['process_complexity'] = process_complexity
+    #     all_output = pd.concat([all_output, output])
+    #
+    # all_output.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
 
 
 def multi_processing(resilience_scenario, num_cores=None, n_runs=100):
@@ -1844,11 +1854,11 @@ if __name__ == "__main__":
     #folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240430_evaluation_test_v1')
     #run_multiprocessing_results_evaluation(folder_name, num_cores=50)
 
-    main(n_runs=20)
+    #main(n_runs=20)
 
     #multi_processing(num_cores=1, n_runs=1)
     #multi_processing(num_cores=60, n_runs=200)
-    #run_sensitivity_simulation(num_cores=50, n_runs=50)
+    run_sensitivity_simulation(num_cores=1, n_runs=1)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
