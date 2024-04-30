@@ -942,6 +942,58 @@ def save_dict_to_text(dictionary, folder_name):
             file.write(f"{key}: {value}\n")
 
 
+
+def calc_resilience_measures_estimated_nonpar(time_series, resilience_scenario):
+    feature = resilience_scenario['disruption_type']
+
+    input = time_series['case_arrivals'].values
+    output = time_series['case_lead_time'].values
+
+    ir_est = impulseest(input, output, n=len(input)-1, RegularizationKernel='DC')
+    # plotting and saving impulse responses
+    if resilience_scenario['plot']:
+        fig, ax1 = plt.subplots()
+        lns2 = ax1.plot(ir_est, label="Regularized estimated IR", linestyle='dashed', linewidth=1.5, color='C1')
+        ax1.set_xlabel("Samples [p.u.]", fontsize=11)
+        ax1.set_ylabel("Impulse response value [p.u.]", fontsize=11)
+
+        lns = lns2
+        labs = [l.get_label() for l in lns]
+        ax1.legend(lns, labs, loc='lower right')
+        ax1.grid()
+
+        plt.show()
+
+    tol_deviation = resilience_scenario['tol_level_est']
+    ir_est_scaled = ir_est * resilience_scenario['disruption_size_std'] * time_series['case_arrivals'].std()
+    ir_est_list = np.transpose(ir_est_scaled).tolist()[0]
+
+    deviation_periods = [i for i, v in enumerate(ir_est_list) if v > tol_deviation]
+    if deviation_periods:
+        time_to_impact = deviation_periods[0]
+        recovery_moment = deviation_periods[-1]
+        recovery_time = len(deviation_periods)
+        # max_impact_moment, max_impact = max(enumerate(response_values.values), key=lambda x: abs(x[1]))
+        max_impact_moment, max_impact = max(enumerate(ir_est_list), key=lambda x: x[1])
+
+        cum_loss = integrate.trapezoid((np.array(ir_est_list[time_to_impact:recovery_moment]) - tol_deviation))
+    else:
+        time_to_impact = 0
+        recovery_moment = 0
+        recovery_time = 0
+        max_impact = 0
+        max_impact_moment = 0
+        cum_loss = 0
+
+    result_df = set_ir_analysis_results(tol_deviation, feature, resilience_scenario, time_to_impact, recovery_moment,
+                                        recovery_time, max_impact, max_impact_moment, cum_loss)
+
+    result_df['estimate_type'] = 'nonpar'
+    #result_df.drop(columns=['response_feature'], inplace=True)
+
+    return result_df
+
+
 def calc_resilience_measures_estimated(time_series, resilience_scenario):
 
     all_models, all_diagnostics = fit_VAR_models(time_series, resilience_scenario)
@@ -1163,19 +1215,21 @@ def experiment(resilience_scenario):
 
     # ESTIMATE DISRUPTION MAGNITUDE
     resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
-    if resilience_scenario['disruption_size'] == 0.0:
+    if resilience_scenario['disruption_size_std'] == 0.0:
         print(f"No disruption impact detected")
         return None
 
     # CALCULATE ESTIMATED RESILIENCE MEASURES
     resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
+    resilience_measures_estimated_nonpar = calc_resilience_measures_estimated_nonpar(time_series, resilience_scenario)
+    resilience_measures_actual = pd.concat([resilience_measures_actual,resilience_measures_estimated_nonpar])
+
     if not resilience_measures_estimated.empty:
-        print(f"desruption: {resilience_scenario['disruption_size']}")
+
         combined_resilience_results = process_resilience_data(resilience_measures_actual, resilience_measures_estimated, resilience_scenario)
-        combined_resilience_results['disruption_size'] =  round(resilience_scenario['disruption_size'],1)
         if resilience_scenario['plot']:
-            print(combined_resilience_results.loc[:,['estimate_type', 'time_to_impact', 'recovery_time', 'disruption_size']])
-            print(combined_resilience_results.loc[:,['estimate_type', 'maximum_impact', 'cum_loss', 'disruption_size']])
+            print(combined_resilience_results.loc[:,['estimate_type', 'time_to_impact', 'recovery_time', 'disruption_size_std']])
+            print(combined_resilience_results.loc[:,['estimate_type', 'maximum_impact', 'cum_loss', 'disruption_size_std']])
 
         return combined_resilience_results
     else:
