@@ -481,7 +481,7 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
         cum_loss = 0
 
     result = {}
-    result[IRAfields.tol_level.value] = tol_level
+    result[IRAfields.tol_level.value] = resilience_scenario['tol_level_act']
     result[IRAfields.tol_deviation.value] = tol_deviation
     result[IRAfields.time_to_impact.value] = time_to_impact
     result[IRAfields.time_to_recovery.value] = recovery_moment
@@ -490,6 +490,9 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
     result[IRAfields.max_impact_moment.value] = max_impact_moment
     result[IRAfields.cum_loss.value] = cum_loss
     result_df = pd.DataFrame(result, index=[resilience_scenario['disruption_type']])
+
+    result_df['impulse_feature'] = resilience_scenario['disruption_type']
+    result_df['estimate_type'] = 'as_is'
 
     return result_df
 
@@ -629,7 +632,7 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
                             windowing: int = 40,
                             pick_arrival_rate: float = 0.6,
                             normal_arrival_rate: float = 0.3,
-                            disruption_size: float = 3.0):
+                            disruption_size_std: float = 3.0):
 
     resilience_scenario = {'process_model': process_model,
                            'routing_matrix': None,
@@ -640,14 +643,16 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
                                         'max_sample_date': int},
                            'server_schedule': 1,
                            'windowing': windowing,
-                           'tol_level_act': 3,
-                           'tol_level_est': 0.1,
+                           'tol_level_act': 0.0,
+                           'tol_level_est': 0.0,
                            'disruption': str,
                            'disruption_moment': int,
-                           'disruption_size': disruption_size,
-                           'forecast_horizon': 0.1,
+                           'disruption_size_std': disruption_size_std,
+                           'disruption_size': 0.1,
+                           'forecast_horizon': 0.2,
                            'kpi': "case_lead_time",
-                           'plot': False,
+                           'plot': True,
+                           'past_horizon_factor': 3
                            }
 
     resilience_scenario['routing_matrix'] = define_routing_matrix(resilience_scenario['process_model'])
@@ -847,17 +852,21 @@ def resilience_analysis_standard(resilience_scenario,
     opt_irf, ir_analysis_successful = get_irf_analysis(opt_model, forecast_horizon_max)
 
     if resilience_scenario['plot']:
-        opt_irf.plot(impulse=resilience_scenario['disruption_type'], response="case_lead_time")
+        opt_irf.plot(impulse=resilience_scenario['disruption_type'], response=resilience_scenario['kpi'])
         plt.show()
 
     data_before_disruption = get_opt_model_data_before(all_diagnostics, all_models)
-    feature_impulse_shocks = dict(zip(data_before_disruption.columns, data_before_disruption.std()))
 
+
+
+
+    feature_impulse_shocks = dict(zip(data_before_disruption.columns, data_before_disruption.std()))
+    print(f"VAR model std: {feature_impulse_shocks['case_lead_time']}")
     if ir_analysis_successful:
         irf_values, irf_stderr = get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario)
         tol_deviation = get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level)
         # ERROR in the line below: TypeError: can't multiply sequence by non-int of type 'float'
-        feature_impulse_shocks = {key: value * resilience_scenario['disruption_size'] for key, value in feature_impulse_shocks.items()}
+        feature_impulse_shocks = {key: value * resilience_scenario['disruption_size_std'] for key, value in feature_impulse_shocks.items()}
         irf_values_scaled = rescale_response_values(irf_values, feature_impulse_shocks)
         irf_stderr_scaled = rescale_response_values(irf_stderr, feature_impulse_shocks)
         resilience_measures = get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario)
@@ -1025,6 +1034,7 @@ def set_disruption_magnitude(time_series, resilience_scenario):
 
     avg_before_disruption = data_before_disruption[disruption_feature].mean()
     std_before_disruption = data_before_disruption[disruption_feature].std()
+    print(f"Arrival_rate std before shock: {std_before_disruption}")
     #tol_deviation = std_before_disruption * resilience_scenario['tol_level_est']
     tol_deviation = 0
     lead_time_upper_threshold = avg_before_disruption + tol_deviation
@@ -1035,15 +1045,15 @@ def set_disruption_magnitude(time_series, resilience_scenario):
     if deviation_periods_value_relevant:
         _, max_deviation_value = max(enumerate(deviation_periods_value_relevant), key=lambda x: abs(x[1]))
         deviation_in_std = (max_deviation_value - avg_before_disruption) / std_before_disruption
-        #deviation_in_std = (max_deviation_value - avg_before_disruption)
-        resilience_scenario['disruption_size'] = round(deviation_in_std,1)
+        deviation = (max_deviation_value - avg_before_disruption)
+        resilience_scenario['disruption_size_std'] = round(deviation_in_std,1)
+        resilience_scenario['disruption_size'] = round(deviation,1)
 
     return resilience_scenario
 
 
 def process_resilience_data(resilience_measures_actual, resilience_measures_estimated, resilience_scenario):
-    resilience_measures_actual['impulse_feature'] = 'case_arrivals_actual'
-    resilience_measures_actual['estimate_type'] = 'as_is'
+
 
     # Assign values directly to dictionary keys
     #resilience_measures_actual.update({'impulse_feature': 'case_arrivals_actual', 'estimate_type': 'as_is'})
@@ -1072,6 +1082,7 @@ def process_resilience_data(resilience_measures_actual, resilience_measures_esti
 
     # Reset index
     resilience_measures_combined.reset_index(drop=True, inplace=True)
+    resilience_measures_combined['disruption_size_std'] = round(resilience_scenario['disruption_size_std'], 1)
 
     return resilience_measures_combined
 
@@ -1616,10 +1627,9 @@ def main(n_runs: int = 20):
     resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals',
                                                   process_model='linear_1',
                                                   process_complexity='deterministic_2',
-                                                  windowing=40,
-                                                  pick_arrival_rate=1.5,
+                                                  windowing=30,
+                                                  pick_arrival_rate=1.1,
                                                   normal_arrival_rate=0.5,
-                                                  #disruption_size=3.0
                                                   )
     all_results = pd.DataFrame()
 
@@ -1673,7 +1683,6 @@ def set_simulation_sensitivity_parameters():
         'windowing': [30, 35, 40, 45, 50],
         'process_model': model_options,
         'process_complexity': model_complexities,
-        #'disruption_size': [2, 3, 4]
 
     }
     simulation_parameter_combinations = list(product(
@@ -1682,7 +1691,6 @@ def set_simulation_sensitivity_parameters():
         simulation_parameters['windowing'],
         simulation_parameters['process_model'],
         simulation_parameters['process_complexity'],
-        #simulation_parameters['disruption_size'],
     ))
 
     # remove combination of complexity zahoransky with model option not zahoransky
@@ -1738,7 +1746,6 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
         output['windowing'] = windowing
         output['process_model'] = process_model
         output['process_complexity'] = process_complexity
-        #output['disruption_size'] = disruption_size
         all_output = pd.concat([all_output, output])
 
     all_output.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
@@ -1766,7 +1773,7 @@ def multi_processing(resilience_scenario, num_cores=None, n_runs=100):
                 results['windowing'] = resilience_scenario['windowing']
                 results['process_model'] = resilience_scenario['process_model']
                 results['process_complexity'] = resilience_scenario['process_complexity']
-                #results['disruption_size'] = resilience_scenario['disruption_size']
+                #results['disruption_size_std'] = resilience_scenario['disruption_size_std']
                 all_results = pd.concat([all_results, results], ignore_index=True)
 
     return all_results
@@ -1832,10 +1839,10 @@ def process_groups(data, columns, focus, output_folder, num_cores=None):
 
 if __name__ == "__main__":
     start_time = time()
-    folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240430_evaluation_test_v1')
-    run_multiprocessing_results_evaluation(folder_name, num_cores=50)
+    #folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240430_evaluation_test_v1')
+    #run_multiprocessing_results_evaluation(folder_name, num_cores=50)
 
-    #main(n_runs=20)
+    main(n_runs=20)
 
     #multi_processing(num_cores=1, n_runs=1)
     #multi_processing(num_cores=60, n_runs=200)
