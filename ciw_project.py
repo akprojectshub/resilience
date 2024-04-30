@@ -1664,47 +1664,62 @@ def format_time(seconds):
     return f"{hours} hours, {minutes} minutes, and {seconds} seconds"
 
 
+def run_multiprocessing_results_evaluation(folder_name, num_cores=None):
+    all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
+    columns = ['disruption_size', 'picked_arrival_rate', 'normal_arrival_rate', 'windowing', 'process_model',
+               'process_complexity']
+    focuses = ['experiment_id', 'disruption_size']
+    output_folder = folder_name
 
+    for focus in focuses:
+        process_groups(all_results, columns, focus, output_folder, num_cores)
+
+    return None
+
+def process_group(group_name, data, focus):
+    disruption_size, picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity = group_name
+    output = resutls_aggregation(data, groupby=focus)
+    output.reset_index(inplace=True)
+    output['disruption_size'] = disruption_size
+    output['picked_arrival_rate'] = picked_arrival_rate
+    output['normal_arrival_rate'] = normal_arrival_rate
+    output['windowing'] = windowing
+    output['process_model'] = process_model
+    output['process_complexity'] = process_complexity
+    print(f"Group completed: {group_name}")
+    return output
+
+
+def process_group_wrapper(args, focus):
+    return process_group(*args, focus)
+
+
+def process_groups(data, columns, focus, output_folder, num_cores=None):
+    all_results_grouped = data.groupby(columns)
+    all_output = pd.DataFrame()
+
+    total_groups = len(all_results_grouped)
+    progress_bar = tqdm(total=total_groups, desc='Processing groups')
+
+    if num_cores is None:
+        num_cores = cpu_count()
+
+    with Pool(num_cores) as pool:
+        func_partial = partial(process_group_wrapper, focus=focus)
+        results = pool.map(func_partial, all_results_grouped)
+
+    for output in results:
+        all_output = pd.concat([all_output, output])
+
+    output_filename = os.path.join(output_folder, f"results_aggregated_{focus}.csv")
+    all_output.to_csv(output_filename, index=True)
+    return output_filename
 
 
 if __name__ == "__main__":
     start_time = time()
-
-
     folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240430_evaluation_test_v1')
-    all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
-    columns = [
-    'disruption_size',
-    'picked_arrival_rate',
-    'normal_arrival_rate',
-    'windowing',
-    'process_model',
-    'process_complexity']
-    focuses = ['experiment_id', 'disruption_size']
-    all_results_grouped = all_results.groupby(columns)
-    all_output = pd.DataFrame()
-    for focus in focuses:
-        print(focus)
-        total_groups = len(all_results_grouped)
-        progress_bar = tqdm(total=total_groups, desc='Processing groups')
-        for group_name, data in all_results_grouped:
-            progress_bar.update(1)  # Update progress bar
-            disruption_size, picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity = group_name
-            focus = 'disruption_size'
-            output = resutls_aggregation(data, groupby=focus)
-            output.reset_index(inplace=True)
-            output['disruption_size'] = disruption_size
-            output['picked_arrival_rate'] = picked_arrival_rate
-            output['normal_arrival_rate'] = normal_arrival_rate
-            output['windowing'] = windowing
-            output['process_model'] = process_model
-            output['process_complexity'] = process_complexity
-            all_output = pd.concat([all_output, output])
-
-        all_output.to_csv(f"{folder_name}/results_aggregated_{focus}.csv", index=True)
-
-    #plot_estimations_as_hist(all_results, file_name, plot=True, save=False)
-    #plot_estimations_as_hist_agg(all_results, file_name)
+    run_multiprocessing_results_evaluation(folder_name, num_cores=50)
 
     #main(n_runs=20)
 
