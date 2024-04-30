@@ -574,7 +574,12 @@ def get_opt_model_data_before(all_diagnostics, all_models):
     opt_model_data = [item[2] for item in all_models if item[0] == opt_model_id[0]][0]
     return opt_model_data
 
-
+def get_opt_model_data_after(all_diagnostics, all_models):
+    # Select optimal model, its diagnostics and id, and corresponding disruptions
+    opt_model_diagnostics = all_diagnostics[all_diagnostics.optimal == 'yes'].copy(deep=True)
+    opt_model_id = opt_model_diagnostics.model_id.to_list()
+    opt_model_data = [item[3] for item in all_models if item[0] == opt_model_id[0]][0]
+    return opt_model_data
 
 def get_optimal_model_id(all_diagnostics):
 

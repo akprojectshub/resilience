@@ -123,13 +123,14 @@ def get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario
 
 def set_ir_analysis_results(tol_deviation, feature, resilience_scenario, time_to_impact, recovery_moment, recovery_time, max_impact, max_impact_moment, cum_loss):
     result = {}
+    result[IRAfields.tol_level.value] = resilience_scenario['tol_level']
     result[IRAfields.tol_deviation.value] = tol_deviation
     if isinstance(feature, str) or isinstance(feature, Timestamp):
         result[IRAfields.feature_impulse.value] = str(feature)
     else:
         result[IRAfields.feature_impulse.value] = str(feature[1])
         result[IRAfields.feature_impulse_moment.value] = str(feature[0])
-    result[IRAfields.feature_response.value] = list(resilience_scenario[ResilienceScenarioSets.kpi.value])[0]
+    result[IRAfields.feature_response.value] = resilience_scenario[ResilienceScenarioSets.kpi.value]
     result[IRAfields.time_to_impact.value] = time_to_impact
     result[IRAfields.time_to_recovery.value] = recovery_moment
     result[IRAfields.recovery_time.value] = recovery_time
