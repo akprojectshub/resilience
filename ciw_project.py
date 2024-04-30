@@ -11,7 +11,7 @@ import itertools
 from packages.axillary_classes import Diagnostics
 from sklearn.metrics import r2_score
 from packages.utilities import get_opt_model, get_opt_model_data_before
-from packages.impulse_response_analysis import get_irf_analysis, set_feature_impulse_shocks, rescale_response_values, rescale_response_values, get_resilience_measure, create_irf_report
+from packages.impulse_response_analysis import get_irf_analysis, set_feature_impulse_shocks, rescale_response_values, rescale_response_values, get_resilience_measure, create_irf_report, set_ir_analysis_results
 from scipy import stats, integrate
 import pprint
 from multiprocessing import Pool, freeze_support, RLock, cpu_count
@@ -22,7 +22,10 @@ import os
 from datetime import datetime
 from scipy.stats import gaussian_kde
 from itertools import product
+from impulseest import impulseest
+from scipy.signal import detrend
 from functools import partial
+
 
 def visualize_network(routing_matrix):
     graph = nx.DiGraph()
@@ -382,38 +385,86 @@ def extract_first_increasing_sequence(nums):
     return sequence
 
 
-def calc_resilience_measures_actual(time_series, resilience_scenario):
+def actual_response_normalization(before_shock, after_shock, forecast_horizon, option: str = 'past_avg'):
 
-    # Define the shock moment
+
+    if option == "past_avg":
+        before_shock_mean = np.mean(before_shock)
+        response_normalization = after_shock - before_shock_mean
+        std = np.std(before_shock)
+    elif option.startswith('detrending_linear'):
+        option_par = option.split('_')
+        combined_data = np.concatenate((before_shock, after_shock))
+        if len(option_par) == 4 and option_par[2] == 'past':
+            past_data_length = int(option_par[3])
+            combined_data = np.concatenate((before_shock[-past_data_length*forecast_horizon:], after_shock))
+        detrend_option = option_par[1]
+        combined_data_detrend = detrend(combined_data, type=detrend_option)
+        response_normalization = combined_data_detrend[-forecast_horizon:]
+        std = np.std(combined_data_detrend[:-forecast_horizon])
+
+    else:
+        ValueError("Option is not correct. Select 'past_avg', ...")
+
+    return response_normalization, std
+
+
+def define_tolerated_actual_deviation(data_before_disruption, response_horizon, factor, resilience_scenario):
+    # Define lead time's upper tolerated deviation threshold
     tol_level = resilience_scenario['tol_level_act']
+    kpi_feature = resilience_scenario['kpi']
+    lead_time_std_before_disruption = data_before_disruption[kpi_feature][-response_horizon*factor:].std()
+    tol_deviation = lead_time_std_before_disruption * tol_level  # + lead_time_avg_before_disruption
+
+    return tol_deviation
+
+
+def split_data_by_shock_moment(time_series, resilience_scenario):
+
     shock_index = resilience_scenario['disruption_moment']
-
-
-    # Define data before and after the disruption
     data_before_disruption = time_series.loc[:shock_index-1]
     data_after_disruption = time_series.loc[shock_index:]
-    horizon_cut = min(int(resilience_scenario['forecast_horizon'] * len(data_before_disruption)), len(data_after_disruption))
-    data_after_disruption = data_after_disruption[:horizon_cut]
+    return data_before_disruption, data_after_disruption
 
-    # Define lead time's upper tolerated deviation threshold
-    lead_time_avg_before_disruption = data_before_disruption.case_lead_time.mean()
-    lead_time_std_before_disruption = data_before_disruption.case_lead_time.std()
-    tol_deviation = lead_time_std_before_disruption * tol_level #+ lead_time_avg_before_disruption
+def define_response_horizon(data_before_disruption, data_after_disruption, resilience_scenario):
+    response_horizon = min(int(resilience_scenario['forecast_horizon'] * len(data_before_disruption)), len(data_after_disruption))
+    return response_horizon
 
-    # Calculate resilience measure:
-    data_centralized = data_after_disruption.case_lead_time.values - lead_time_avg_before_disruption
+def calc_resilience_measures_actual(time_series, resilience_scenario):
+
+    # Split data based on the shock moment
+    ts_before_shock, ts_after_shock = split_data_by_shock_moment(time_series, resilience_scenario)
+
+    # Define response_horizon and update data length after the shock:
+    response_horizon = define_response_horizon(ts_before_shock, ts_after_shock, resilience_scenario)
+    ts_after_shock = ts_after_shock[:response_horizon]
+
+    # Normalize response
+    factor = resilience_scenario['past_horizon_factor']
+    response_normalized, response_std = actual_response_normalization(
+        ts_before_shock.case_lead_time.values,
+        ts_after_shock.case_lead_time.values,
+        response_horizon,
+        f'detrending_linear_past_{factor}')  #'past_avg', 'detrending_linear_past_3'
+
+    # Define tolerated response deviation
+    #tol_deviation = define_tolerated_actual_deviation(ts_before_shock, response_horizon, factor, resilience_scenario)
+    tol_deviation = response_std * resilience_scenario['tol_level_act']
+    print(f"Normalized response_std actual: {response_std}")
 
     if resilience_scenario['plot']:
-        plt.plot(data_centralized)
-        plt.axhline(y=tol_deviation, color='r', linestyle='--')
+        plt.plot(ts_after_shock.case_lead_time.values, linestyle='-', label='Original')
+        plt.plot(response_normalized, linestyle='--', label='Normalized')
+        plt.axhline(y=tol_deviation, color='r', linestyle=':')  # Dotted red line for tolerance deviation
         plt.title('Simulated response')
+        plt.legend()  # Adding legend for better clarity
         plt.show()
         plt.close()
 
-    deviation_periods_index = [i for i, v in enumerate(data_centralized) if v > tol_deviation]
+    deviation_periods_index = [i for i, v in enumerate(response_normalized) if v > tol_deviation]
     if deviation_periods_index:
         deviation_period_index_relevant = extract_first_increasing_sequence(deviation_periods_index)
-        deviation_period_value_relevant = [data_centralized[i] for i in deviation_period_index_relevant]
+        deviation_period_value_relevant = [response_normalized[i] for i in deviation_period_index_relevant]
         time_to_impact = deviation_period_index_relevant[0]
         recovery_moment = deviation_period_index_relevant[-1]
         recovery_time = len(deviation_period_index_relevant)
