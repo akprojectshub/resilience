@@ -22,6 +22,7 @@ import os
 from datetime import datetime
 from scipy.stats import gaussian_kde
 from itertools import product
+from functools import partial
 
 def visualize_network(routing_matrix):
     graph = nx.DiGraph()
@@ -1131,7 +1132,7 @@ def experiment(resilience_scenario):
         return None
 
 
-def calc_CI_hits(results, option: str = 'CI_hits'):
+def calc_CI_hits(results, option: str = 'CI_hits', groupby: str = 'experiment_id'):
 
     output = {
         'time_to_impact': [],
@@ -1140,7 +1141,7 @@ def calc_CI_hits(results, option: str = 'CI_hits'):
         'cum_loss': []
     }
 
-    grouped_results = results.groupby('experiment_id')
+    grouped_results = results.groupby(groupby)
     for group_id, grouped_data in grouped_results:
         for measure in output.keys():
             # Extract upper, lower, and as_is values for the current column
@@ -1154,6 +1155,9 @@ def calc_CI_hits(results, option: str = 'CI_hits'):
                 is_within_range = 1 if as_is_value <= upper_value else 0
             elif option == 'CI_hits_l':
                 is_within_range = 1 if as_is_value <= lower_value else 0
+            elif option == 'CI_hits_u_nonpar':
+                non_par = grouped_data.loc[(results['estimate_type'] == 'nonpar'), measure].values[0]
+                is_within_range = 1 if as_is_value <= non_par else 0
             else:
                 ValueError(f"Wrong option {option}. Use CI_hits, CI_hits_u, or CI_hits_l")
             output[measure].append(is_within_range)
@@ -1441,7 +1445,7 @@ def calc_MAPE(all_results):
 
 def calc_agg_point_deviation(all_results):
     agg_focus = ['mean', 'median']
-    measure_types =  ['upper']# ['upper', 'expected', 'lower']
+    measure_types =  ['upper', 'nonpar']# ['upper', 'expected', 'lower']
 
     df = pd.DataFrame()
     for focus in agg_focus:
@@ -1452,13 +1456,14 @@ def calc_agg_point_deviation(all_results):
             'cum_loss': focus
         })
         for measure_type in measure_types:
-            deviation = round( abs(averages_df.loc['as_is'] - averages_df.loc[measure_type]) / averages_df.loc['as_is'] * 100, 2)
-            deviation = deviation.rename(f'{focus}_{measure_type}')
-            df = pd.concat([df, deviation], axis=1)
+            if measure_type in averages_df.index:
+                deviation = round( abs(averages_df.loc['as_is'] - averages_df.loc[measure_type]) / averages_df.loc['as_is'] * 100, 2)
+                deviation = deviation.rename(f'{focus}_{measure_type}')
+                df = pd.concat([df, deviation], axis=1)
 
     return df.T
 
-def resutls_aggregation(results, folder_name=None, remove_outliers=False):
+def resutls_aggregation(results, folder_name=None, remove_outliers=False, groupby: str = 'experiment_id'):
 
     if remove_outliers:
         output_hist_filtered, output_CI_filtered = get_hist_and_CI(results, remove_outliers=[remove_outliers, 'iqr', 1.0])
@@ -1470,10 +1475,13 @@ def resutls_aggregation(results, folder_name=None, remove_outliers=False):
     #boxplot_with_master_CI(output_hist, output_CI, folder_name, plot=False, save=True)
 
     # MEASURE: count how many times CI covers the actual values
-    output_CI_hits_df = calc_CI_hits(results, option='CI_hits')
-    output_CI_hits_df_u = calc_CI_hits(results, option='CI_hits_u')
-    #output_CI_hits_df_l = calc_CI_hits(results, option='CI_hits_l')
-
+    output_CI_hits_df = calc_CI_hits(results, option='CI_hits', groupby=groupby)
+    output_CI_hits_df_u = calc_CI_hits(results, option='CI_hits_u', groupby=groupby)
+    #output_CI_hits_df_l = calc_CI_hits(results, option='CI_hits_l', groupby=groupby)
+    try:
+        output_CI_hits_df_u_nonpar = calc_CI_hits(results, option='CI_hits_u_nonpar', groupby=groupby)
+    except:
+        output_CI_hits_df_u_nonpar = None
     # MEASURE: Calculate point deviation
     output_agg_point_deviation = calc_agg_point_deviation(results)
 
@@ -1490,6 +1498,7 @@ def resutls_aggregation(results, folder_name=None, remove_outliers=False):
 
     combined_df = pd.concat([output_CI_hits_df,
                              output_CI_hits_df_u,
+                             output_CI_hits_df_u_nonpar,
                              #output_CI_hits_df_l,
                              output_agg_point_deviation
                              #output_agg_MAPE
