@@ -1671,33 +1671,37 @@ if __name__ == "__main__":
     start_time = time()
 
 
-    # folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240426_233146_testign_5_parameters')
-    # all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
-    # columns = [
-    # 'disruption_size',
-    # 'picked_arrival_rate',
-    # 'normal_arrival_rate',
-    # 'windowing',
-    # 'process_model',
-    # 'process_complexity']
-    #
-    # all_results_grouped = all_results.groupby(columns)
-    # all_output = pd.DataFrame()
-    # for group_name, data in all_results_grouped:
-    #     print(group_name)
-    #     disruption_size, picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity = group_name
-    #     output = resutls_aggregation(data)
-    #     output.reset_index(inplace=True)
-    #
-    #     output['disruption_size'] = disruption_size
-    #     output['picked_arrival_rate'] = picked_arrival_rate
-    #     output['normal_arrival_rate'] = normal_arrival_rate
-    #     output['windowing'] = process_model
-    #     output['process_model'] = process_model
-    #     output['process_complexity'] = process_complexity
-    #     all_output = pd.concat([all_output, output])
-    #
-    # all_output.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
+    folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240430_evaluation_test_v1')
+    all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
+    columns = [
+    'disruption_size',
+    'picked_arrival_rate',
+    'normal_arrival_rate',
+    'windowing',
+    'process_model',
+    'process_complexity']
+    focuses = ['experiment_id', 'disruption_size']
+    all_results_grouped = all_results.groupby(columns)
+    all_output = pd.DataFrame()
+    for focus in focuses:
+        print(focus)
+        total_groups = len(all_results_grouped)
+        progress_bar = tqdm(total=total_groups, desc='Processing groups')
+        for group_name, data in all_results_grouped:
+            progress_bar.update(1)  # Update progress bar
+            disruption_size, picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity = group_name
+            focus = 'disruption_size'
+            output = resutls_aggregation(data, groupby=focus)
+            output.reset_index(inplace=True)
+            output['disruption_size'] = disruption_size
+            output['picked_arrival_rate'] = picked_arrival_rate
+            output['normal_arrival_rate'] = normal_arrival_rate
+            output['windowing'] = windowing
+            output['process_model'] = process_model
+            output['process_complexity'] = process_complexity
+            all_output = pd.concat([all_output, output])
+
+        all_output.to_csv(f"{folder_name}/results_aggregated_{focus}.csv", index=True)
 
     #plot_estimations_as_hist(all_results, file_name, plot=True, save=False)
     #plot_estimations_as_hist_agg(all_results, file_name)
@@ -1706,7 +1710,7 @@ if __name__ == "__main__":
 
     #multi_processing(num_cores=1, n_runs=1)
     #multi_processing(num_cores=60, n_runs=200)
-    run_sensitivity_simulation(num_cores=50, n_runs=50)
+    #run_sensitivity_simulation(num_cores=50, n_runs=50)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
