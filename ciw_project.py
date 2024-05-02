@@ -413,13 +413,10 @@ def actual_response_normalization(ts_before_shock, ts_after_shock, forecast_hori
     return response_normalization
 
 
-def define_tolerated_actual_deviation(data_before_disruption, response_horizon, factor, resilience_scenario):
-    # Define lead time's upper tolerated deviation threshold
-    tol_level = resilience_scenario['tol_level']
-    kpi_feature = resilience_scenario['kpi']
-    lead_time_std_before_disruption = data_before_disruption[kpi_feature][-response_horizon*factor:].std()
-    tol_deviation = lead_time_std_before_disruption * tol_level  # + lead_time_avg_before_disruption
-
+def define_tolerated_kpi_deviation(data_before_disruption, resilience_scenario):
+    feature_std_before_shock = dict(zip(data_before_disruption.columns, data_before_disruption.std()))
+    kpi_std = feature_std_before_shock[resilience_scenario['kpi']]
+    tol_deviation = kpi_std * resilience_scenario['tol_level']
     return tol_deviation
 
 
@@ -434,35 +431,8 @@ def define_response_horizon(data_before_disruption, data_after_disruption, resil
     response_horizon = min(int(resilience_scenario['forecast_horizon'] * len(data_before_disruption)), len(data_after_disruption))
     return response_horizon
 
-def calc_resilience_measures_actual(time_series, resilience_scenario):
 
-    # Split data based on the shock moment
-    ts_before_shock, ts_after_shock = split_data_by_shock_moment(time_series, resilience_scenario)
-
-    # Define response_horizon and update data length after the shock:
-    response_horizon = define_response_horizon(ts_before_shock, ts_after_shock, resilience_scenario)
-    ts_after_shock = ts_after_shock[:response_horizon]
-
-    # Normalize response
-    response_normalized, response_std = actual_response_normalization(
-        ts_before_shock.case_lead_time.values,
-        ts_after_shock.case_lead_time.values,
-        response_horizon,
-        resilience_scenario['detrending'])  #'past_avg', 'detrending_linear_past_3'
-
-    # Define tolerated response deviation
-    #tol_deviation = define_tolerated_actual_deviation(ts_before_shock, response_horizon, factor, resilience_scenario)
-    tol_deviation = response_std * resilience_scenario['tol_level']
-    #print(f"Normalized response_std actual: {response_std}, response_horizon: {response_horizon}")
-
-    if resilience_scenario['plot']:
-        plt.plot(ts_after_shock.case_lead_time.values, linestyle='-', label='Original')
-        plt.plot(response_normalized, linestyle='--', label='Normalized')
-        plt.axhline(y=tol_deviation, color='r', linestyle=':')  # Dotted red line for tolerance deviation
-        plt.title('Simulated response')
-        plt.legend()  # Adding legend for better clarity
-        plt.show()
-        plt.close()
+def calc_resilience_measures_actual_from_normalized_response(response_normalized, tol_deviation, resilience_scenario):
 
     deviation_periods_index = [i for i, v in enumerate(response_normalized) if v > tol_deviation]
     if deviation_periods_index:
@@ -474,7 +444,6 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
         max_impact_moment, max_impact = max(enumerate(deviation_period_value_relevant), key=lambda x: x[1])
         max_impact_moment = deviation_period_index_relevant[max_impact_moment]
         cum_loss = integrate.trapezoid(np.array(deviation_period_value_relevant)-tol_deviation)
-
     else:
         time_to_impact = 0
         recovery_moment = 0
@@ -493,7 +462,9 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
     result[IRAfields.max_impact_moment.value] = max_impact_moment
     result[IRAfields.cum_loss.value] = cum_loss
     result_df = pd.DataFrame(result, index=[resilience_scenario['disruption_type']])
+
     return result_df
+
 
 def calc_resilience_measures_actual(time_series, resilience_scenario):
 
@@ -502,16 +473,18 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
 
     # Define response_horizon and update data length after the shock:
     response_horizon = define_response_horizon(ts_before_shock, ts_after_shock, resilience_scenario)
+    resilience_scenario['forecast_horizon_int'] = response_horizon
+
     ts_after_shock = ts_after_shock[:response_horizon]
 
     # Define tolerated response deviation
-    tol_deviation = define_kpi_tolerated_deviation(ts_before_shock, resilience_scenario)
+    tol_deviation = define_tolerated_kpi_deviation(ts_before_shock, resilience_scenario)
+    resilience_scenario['tol_deviation'] = tol_deviation
 
     # Normalize response
     response_normalized = actual_response_normalization(ts_before_shock, ts_after_shock, response_horizon, resilience_scenario)  #'past_avg', 'detrending_linear_past_3'
-
     # plot actual response
-    plot_actual_response(ts_after_shock, response_normalized, tol_deviation, resilience_scenario)
+    plot_actual_response(ts_after_shock, response_normalized, tol_deviation, resilience_scenario, "Simulated response")
 
     # main calculations: detect resilience measures given response curve
     result_df = calc_resilience_measures_actual_from_normalized_response(response_normalized, tol_deviation, resilience_scenario)
@@ -519,7 +492,7 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
     result_df['impulse_feature'] = resilience_scenario['disruption_type']
     result_df['estimate_type'] = 'as_is'
 
-    return result_df
+    return result_df, resilience_scenario
 
 
 def plot_time_series(time_series, shock_moment = None):
@@ -677,7 +650,7 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
                            'disruption_size': None,
                            'forecast_horizon': forecast_horizon,
                            'kpi': "case_lead_time",
-                           'plot': False,
+                           'plot': True,
                            'detrending': detrending
                            }
 
@@ -689,9 +662,9 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
         resilience_scenario['disruption_type'] = 'case_arrivals'
         #resilience_scenario['disruption_type'] = 'case_active'
         resilience_scenario['arrivals'] = {'rates': [normal_arrival_rate, pick_arrival_rate, normal_arrival_rate],  # or 0.4
-                                            'endpoints': [5000, 5000+resilience_scenario['windowing'], 10000],
+                                            'endpoints': [7000, 7000+resilience_scenario['windowing'], 10000],
                                             'max_sample_date': 10000}
-        shock_index = resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing'] + 1
+        shock_index = int(resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing'] + 1)
         resilience_scenario['disruption_moment'] = shock_index
     else:
         ValueError("Invalid disruption scenario. Choose 'disruption_in_arrivals' or 'no_disruption'")
@@ -978,26 +951,23 @@ def save_dict_to_text(dictionary, folder_name):
             file.write(f"{key}: {value}\n")
 
 
+def plot_actual_response(ts_after_shock, response_normalized, tol_deviation, resilience_scenario, title):
+    if resilience_scenario['plot']:
+        fig, ax1 = plt.subplots()
+        plt.plot(ts_after_shock[resilience_scenario['kpi']].values, label="Actual response")
+        plt.plot(response_normalized, label="Normalized response")
+        plt.axhline(y=tol_deviation, label="Tolerated deviation", color='r', linestyle='--')
+        ax1.set_xlabel("Samples", fontsize=11)
+        ax1.set_ylabel("Impulse response value", fontsize=11)
+        plt.grid()
+        plt.title(title)
+        plt.show()
+        plt.close()
 
-def calc_resilience_measures_estimated_nonpar(time_series, resilience_scenario):
-    feature = resilience_scenario['disruption_type']
-    input = time_series[feature].values
-    output = time_series[resilience_scenario['kpi']].values
-    ir_est = impulseest(input, output, n=len(input)-1, RegularizationKernel='DC')
+    return None
 
 
-
-    # Split data based on the shock moment
-    ts_before_shock, ts_after_shock = split_data_by_shock_moment(time_series, resilience_scenario)
-    # Define response_horizon and update data length after the shock:
-    response_horizon = define_response_horizon(ts_before_shock, ts_after_shock, resilience_scenario)
-    ts_after_shock = ts_after_shock[:response_horizon]
-    # Define tolerated response deviation
-    feature_std_before_shock = dict(zip(ts_before_shock.columns, ts_before_shock.std()))
-    kpi_std = feature_std_before_shock[resilience_scenario['kpi']]
-    tol_deviation = kpi_std * resilience_scenario['tol_level']
-
-    # plotting and saving impulse responses
+def plot_non_parametric_ir(ir_est, tol_deviation, resilience_scenario, title):
     if resilience_scenario['plot']:
         fig, ax1 = plt.subplots()
         lns2 = ax1.plot(ir_est, label="Regularized estimated IR", linestyle='dashed', linewidth=1.5, color='C1')
@@ -1009,29 +979,35 @@ def calc_resilience_measures_estimated_nonpar(time_series, resilience_scenario):
         labs = [l.get_label() for l in lns]
         ax1.legend(lns, labs, loc='lower right')
         ax1.grid()
-        plt.title("Non-parametric estimation (original)")
+        plt.title(title)
         plt.show()
 
+def calc_resilience_measures_estimated_nonpar(time_series, resilience_scenario):
+    feature = resilience_scenario['disruption_type']
+    input = time_series[feature].values
+    output = time_series[resilience_scenario['kpi']].values
+    ir_est = impulseest(input, output, n=len(input)-1, RegularizationKernel='DC')
 
+    # Split data based on the shock moment
+    # ts_before_shock, ts_after_shock = split_data_by_shock_moment(time_series, resilience_scenario)
+    # # Define response_horizon and update data length after the shock:
+    # response_horizon = define_response_horizon(ts_before_shock, ts_after_shock, resilience_scenario)
+    # ts_after_shock = ts_after_shock[:response_horizon]
+    # # Define tolerated response deviation
+    # feature_std_before_shock = dict(zip(ts_before_shock.columns, ts_before_shock.std()))
+    # kpi_std = feature_std_before_shock[resilience_scenario['kpi']]
+    # tol_deviation = kpi_std * resilience_scenario['tol_level']
+    tol_deviation = resilience_scenario['tol_deviation']
+    response_horizon = resilience_scenario['forecast_horizon_int']
+
+    # plotting and saving impulse responses
+    plot_non_parametric_ir(ir_est, tol_deviation, resilience_scenario, "Non-parametric estimation (original)")
     # rescale IR by std of disruption feature times the size of disruption in std
     ir_est_scaled = ir_est * resilience_scenario['disruption_size_std'] * time_series[feature].std()
     # consider only values within the response horizon
     ir_est_list = np.transpose(ir_est_scaled).tolist()[0][:response_horizon]
-
     # plotting and saving impulse responses
-    if resilience_scenario['plot']:
-        fig, ax1 = plt.subplots()
-        lns2 = ax1.plot(ir_est_list, label="Regularized estimated IR", linestyle='dashed', linewidth=1.5, color='C1')
-        plt.axhline(y=tol_deviation, label="Tolerated deviation", color='r', linestyle='--')
-        ax1.set_xlabel("Samples", fontsize=11)
-        ax1.set_ylabel("Impulse response value", fontsize=11)
-
-        lns = lns2
-        labs = [l.get_label() for l in lns]
-        ax1.legend(lns, labs, loc='lower right')
-        ax1.grid()
-        plt.title("Non-parametric estimation (rescaled)")
-        plt.show()
+    plot_non_parametric_ir(ir_est_list, tol_deviation, resilience_scenario, "Non-parametric estimation (rescaled)")
 
 
     deviation_periods = [i for i, v in enumerate(ir_est_list) if v > tol_deviation]
@@ -1055,8 +1031,7 @@ def calc_resilience_measures_estimated_nonpar(time_series, resilience_scenario):
                                         recovery_time, max_impact, max_impact_moment, cum_loss)
 
     result_df['estimate_type'] = 'nonpar'
-    #result_df.drop(columns=['response_feature'], inplace=True)
-
+    result_df = result_df.drop('response_feature', axis=1)
     return result_df
 
 
@@ -1275,13 +1250,13 @@ def experiment(resilience_scenario):
         plot_time_series(time_series, resilience_scenario['disruption_moment'])
 
     # CALCULATE ACTUAL RESILIENCE MEASURES
-    resilience_measures_actual = calc_resilience_measures_actual(time_series, resilience_scenario)
+    resilience_measures_actual, resilience_scenario = calc_resilience_measures_actual(time_series, resilience_scenario)
 
     # ESTIMATE DISRUPTION MAGNITUDE
     resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
-    if resilience_scenario['disruption_size_std'] is None:
-        print(f"No disruption impact detected")
-        return None
+    # if resilience_scenario['disruption_size_std'] is None:
+    #     print(f"No disruption impact detected")
+    #     return None
 
     # CALCULATE ESTIMATED RESILIENCE MEASURES
     resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
@@ -1691,9 +1666,11 @@ def main(n_runs: int = 20):
                                                   process_model='linear_1',
                                                   process_complexity='deterministic_2',
                                                   windowing=30,
-                                                  pick_arrival_rate=1.1,
+                                                  pick_arrival_rate=1.0,
                                                   normal_arrival_rate=0.5,
-                                                  )
+                                                  tol_level = 0.2,
+                                                  detrending = 'detrending_linear_past_2', #detrending_linear_past_3
+                                                  forecast_horizon = 0.1)
     all_results = pd.DataFrame()
 
     # RUN SEVERAL EXPERIMENTS
@@ -1912,11 +1889,11 @@ if __name__ == "__main__":
     #folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240430_evaluation_test_v1')
     #run_multiprocessing_results_evaluation(folder_name, num_cores=50)
 
-    #main(n_runs=20)
+    main(n_runs=20)
 
     #multi_processing(num_cores=1, n_runs=1)
     #multi_processing(num_cores=60, n_runs=200)
-    run_sensitivity_simulation(num_cores=1, n_runs=1)
+    #run_sensitivity_simulation(num_cores=1, n_runs=1)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
