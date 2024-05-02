@@ -25,6 +25,7 @@ from itertools import product
 from impulseest import impulseest
 from scipy.signal import detrend
 from functools import partial
+from sklearn.linear_model import LinearRegression
 
 
 def visualize_network(routing_matrix):
@@ -407,6 +408,20 @@ def actual_response_normalization(ts_before_shock, ts_after_shock, forecast_hori
         combined_data_detrend = detrend(combined_data, type=detrend_option)
         response_normalization = combined_data_detrend[-forecast_horizon:]
         #std = np.std(combined_data_detrend[:-forecast_horizon])
+    elif option.startswith('detrending_linear_center_3'):
+        past_data_length = int(option_par[3])
+        combined_data = pd.concat([ts_before_shock.iloc[-past_data_length*forecast_horizon:], ts_after_shock])
+
+        # Central data around the schock moment
+        Y = combined_data[resilience_scenario['kpi']].values - after_shock[0]
+        X = np.array(combined_data.index).reshape(-1,1) - resilience_scenario['disruption_moment']
+        # fit linear regression without an intercept
+        lm = LinearRegression(fit_intercept=False)
+        lm.fit(X,Y)
+        # predict linear trend
+        preds = lm.predict(X)
+        # remove linear trend from the central data
+        response_normalization = Y[-forecast_horizon:] - preds[-forecast_horizon:]
     else:
         ValueError("Option is not correct. Select 'past_avg', 'detrending_linear', ...")
 
