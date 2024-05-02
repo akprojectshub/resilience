@@ -24,6 +24,8 @@ from scipy.stats import gaussian_kde
 from itertools import product
 from impulseest import impulseest
 from scipy.signal import detrend
+from statsmodels.tsa.tsatools import detrend as detrend_statsmodels
+
 from functools import partial
 from sklearn.linear_model import LinearRegression
 
@@ -394,7 +396,6 @@ def actual_response_normalization(ts_before_shock, ts_after_shock, forecast_hori
     if option == "past_avg":
         before_shock_mean = np.mean(before_shock)
         response_normalization = after_shock - before_shock_mean
-        #std = np.std(before_shock)
     elif option.startswith('detrending_linear'):
         option_par = option.split('_')
         combined_data = np.concatenate((before_shock, after_shock))
@@ -407,11 +408,10 @@ def actual_response_normalization(ts_before_shock, ts_after_shock, forecast_hori
         detrend_option = option_par[1]
         combined_data_detrend = detrend(combined_data, type=detrend_option)
         response_normalization = combined_data_detrend[-forecast_horizon:]
-        #std = np.std(combined_data_detrend[:-forecast_horizon])
-    elif option.startswith('detrending_linear_center_3'):
+
+    elif option.startswith('detrending_linear_center'):
         past_data_length = int(option_par[3])
         combined_data = pd.concat([ts_before_shock.iloc[-past_data_length*forecast_horizon:], ts_after_shock])
-
         # Central data around the schock moment
         Y = combined_data[resilience_scenario['kpi']].values - after_shock[0]
         X = np.array(combined_data.index).reshape(-1,1) - resilience_scenario['disruption_moment']
@@ -422,11 +422,24 @@ def actual_response_normalization(ts_before_shock, ts_after_shock, forecast_hori
         preds = lm.predict(X)
         # remove linear trend from the central data
         response_normalization = Y[-forecast_horizon:] - preds[-forecast_horizon:]
+    elif option.startswith('detrending_ma'):
+        window = int(option.split('_')[3])
+        past_data_length = int(option.split('_')[5])
+        combined_data = np.concatenate((before_shock[-past_data_length * forecast_horizon:], after_shock))
+        rolling_mean = pd.DataFrame(combined_data).rolling(window=window, center=True).mean()
+        combined_data_detrend = combined_data - rolling_mean.T.values[0]
+        response_normalization = combined_data_detrend[-forecast_horizon:]
+
+    elif option.startswith('detrending_quadratic'):
+        order = 2
+        past_data_length = int(option.split('_')[3])
+        combined_data = np.concatenate((before_shock[-past_data_length * forecast_horizon:], after_shock))
+        combined_data_detrend = detrend_statsmodels(combined_data, order=2)
+        response_normalization = combined_data_detrend[-forecast_horizon:]
     else:
         ValueError("Option is not correct. Select 'past_avg', 'detrending_linear', ...")
 
     return response_normalization
-
 
 def define_tolerated_kpi_deviation(data_before_disruption, resilience_scenario):
     feature_std_before_shock = dict(zip(data_before_disruption.columns, data_before_disruption.std()))
@@ -497,6 +510,20 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
     resilience_scenario['tol_deviation'] = tol_deviation
 
     # Normalize response
+    # options = ['past_avg',
+    #            'detrending_linear_past_2',
+    #            'detrending_linear_future',
+    #            'detrending_linear_center_2',
+    #            'detrending_quadratic_past_2',
+    #            'detrending_ma_past_2_w_10']
+    #
+    # for option in options:
+    #     resilience_scenario['detrending'] = option
+    #     response_normalized = actual_response_normalization(ts_before_shock, ts_after_shock, response_horizon, resilience_scenario)  #'past_avg', 'detrending_linear_past_3'
+    #     plot_actual_response(ts_after_shock, response_normalized, tol_deviation, resilience_scenario, f"Simulated response: {option}")
+
+
+
     response_normalized = actual_response_normalization(ts_before_shock, ts_after_shock, response_horizon, resilience_scenario)  #'past_avg', 'detrending_linear_past_3'
     # plot actual response
     plot_actual_response(ts_after_shock, response_normalized, tol_deviation, resilience_scenario, "Simulated response")
@@ -649,6 +676,10 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
                             detrending: str = 'detrending_linear_past_3',
                             forecast_horizon: float = 0.1):
 
+    # define general simulation paramters
+    ciw_sim_shock_start = 7000
+    ciw_sim_end = 10000
+
     resilience_scenario = {'process_model': process_model,
                            'routing_matrix': None,
                            'process_complexity': process_complexity,
@@ -659,12 +690,11 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
                            'server_schedule': 1,
                            'windowing': windowing,
                            'tol_level': tol_level,
-                           'disruption_moment': int,
                            'disruption_size_std': None,
                            'disruption_size': None,
                            'forecast_horizon': forecast_horizon,
                            'kpi': "case_lead_time",
-                           'plot': False,
+                           'plot': True,
                            'detrending': detrending
                            }
 
@@ -674,14 +704,21 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
 
     if disruption_type == 'disruption_in_arrivals':
         resilience_scenario['disruption_type'] = 'case_arrivals'
-        #resilience_scenario['disruption_type'] = 'case_active'
         resilience_scenario['arrivals'] = {'rates': [normal_arrival_rate, pick_arrival_rate, normal_arrival_rate],  # or 0.4
-                                            'endpoints': [7000, 7000+resilience_scenario['windowing'], 10000],
-                                            'max_sample_date': 10000}
-        shock_index = int(resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing'] + 1)
-        resilience_scenario['disruption_moment'] = shock_index
+                                            'endpoints': [ciw_sim_shock_start, ciw_sim_shock_start+resilience_scenario['windowing'], ciw_sim_end],
+                                            'max_sample_date': ciw_sim_end}
+
+    elif disruption_type == 'case_active':
+        resilience_scenario['disruption_type'] = disruption_type
+        resilience_scenario['arrivals'] = {'rates': [normal_arrival_rate, pick_arrival_rate, normal_arrival_rate],  # or 0.4
+                                            'endpoints': [ciw_sim_shock_start, ciw_sim_shock_start+resilience_scenario['windowing'], ciw_sim_end],
+                                            'max_sample_date': ciw_sim_end}
+
     else:
         ValueError("Invalid disruption scenario. Choose 'disruption_in_arrivals' or 'no_disruption'")
+
+    shock_index = int(resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing'] + 1)
+    resilience_scenario['disruption_moment'] = shock_index
 
     return resilience_scenario
 
@@ -1691,9 +1728,9 @@ def main(n_runs: int = 20):
                                                   windowing=30,
                                                   pick_arrival_rate=1.0,
                                                   normal_arrival_rate=0.5,
-                                                  tol_level = 0.2,
-                                                  detrending = 'detrending_linear_past_2', #detrending_linear_past_3
-                                                  forecast_horizon = 0.1)
+                                                  tol_level = 0.1,
+                                                  detrending = 'detrending_linear_past_1', #detrending_linear_past_3
+                                                  forecast_horizon = 0.05)
     all_results = pd.DataFrame()
 
     # RUN SEVERAL EXPERIMENTS
@@ -1714,7 +1751,7 @@ def main(n_runs: int = 20):
         print(all_results_agg.loc[:, ['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']])
 
     save_dict_to_text(resilience_scenario, folder_name)
-    plot_estimations_as_hist(all_results, folder_name, plot=True, save=False)
+    plot_estimations_as_hist(all_results, folder_name, plot=True, save=True)
     #plot_estimations_as_hist_agg(all_results, folder_name, plot=True, save=False)
 
 def update_simulation_scenario(resilience_scenario, specific_sim_setting):
@@ -1928,9 +1965,9 @@ if __name__ == "__main__":
     #folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240430_evaluation_test_v1')
     #run_multiprocessing_results_evaluation(folder_name, num_cores=50)
 
-    #main(n_runs=20)
+    main(n_runs=20)
 
-    run_sensitivity_simulation(num_cores=50, n_runs=50)
+    #run_sensitivity_simulation(num_cores=50, n_runs=50)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
