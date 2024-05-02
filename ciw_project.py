@@ -977,28 +977,58 @@ def save_dict_to_text(dictionary, folder_name):
 
 def calc_resilience_measures_estimated_nonpar(time_series, resilience_scenario):
     feature = resilience_scenario['disruption_type']
-
-    input = time_series['case_arrivals'].values
-    output = time_series['case_lead_time'].values
-
+    input = time_series[feature].values
+    output = time_series[resilience_scenario['kpi']].values
     ir_est = impulseest(input, output, n=len(input)-1, RegularizationKernel='DC')
+
+
+
+    # Split data based on the shock moment
+    ts_before_shock, ts_after_shock = split_data_by_shock_moment(time_series, resilience_scenario)
+    # Define response_horizon and update data length after the shock:
+    response_horizon = define_response_horizon(ts_before_shock, ts_after_shock, resilience_scenario)
+    ts_after_shock = ts_after_shock[:response_horizon]
+    # Define tolerated response deviation
+    feature_std_before_shock = dict(zip(ts_before_shock.columns, ts_before_shock.std()))
+    kpi_std = feature_std_before_shock[resilience_scenario['kpi']]
+    tol_deviation = kpi_std * resilience_scenario['tol_level']
+
     # plotting and saving impulse responses
     if resilience_scenario['plot']:
         fig, ax1 = plt.subplots()
         lns2 = ax1.plot(ir_est, label="Regularized estimated IR", linestyle='dashed', linewidth=1.5, color='C1')
-        ax1.set_xlabel("Samples [p.u.]", fontsize=11)
-        ax1.set_ylabel("Impulse response value [p.u.]", fontsize=11)
+        plt.axhline(y=tol_deviation, label="Tolerated deviation", color='r', linestyle='--')
+        ax1.set_xlabel("Samples", fontsize=11)
+        ax1.set_ylabel("Impulse response value", fontsize=11)
 
         lns = lns2
         labs = [l.get_label() for l in lns]
         ax1.legend(lns, labs, loc='lower right')
         ax1.grid()
-
+        plt.title("Non-parametric estimation (original)")
         plt.show()
 
-    tol_deviation = resilience_scenario['tol_level']
-    ir_est_scaled = ir_est * resilience_scenario['disruption_size_std'] * time_series['case_arrivals'].std()
-    ir_est_list = np.transpose(ir_est_scaled).tolist()[0]
+
+    # rescale IR by std of disruption feature times the size of disruption in std
+    ir_est_scaled = ir_est * resilience_scenario['disruption_size_std'] * time_series[feature].std()
+    # consider only values within the response horizon
+    ir_est_list = np.transpose(ir_est_scaled).tolist()[0][:response_horizon]
+
+    # plotting and saving impulse responses
+    if resilience_scenario['plot']:
+        fig, ax1 = plt.subplots()
+        lns2 = ax1.plot(ir_est_list, label="Regularized estimated IR", linestyle='dashed', linewidth=1.5, color='C1')
+        plt.axhline(y=tol_deviation, label="Tolerated deviation", color='r', linestyle='--')
+        ax1.set_xlabel("Samples", fontsize=11)
+        ax1.set_ylabel("Impulse response value", fontsize=11)
+
+        lns = lns2
+        labs = [l.get_label() for l in lns]
+        ax1.legend(lns, labs, loc='lower right')
+        ax1.grid()
+        plt.title("Non-parametric estimation (rescaled)")
+        plt.show()
+
 
     deviation_periods = [i for i, v in enumerate(ir_est_list) if v > tol_deviation]
     if deviation_periods:
