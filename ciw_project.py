@@ -644,13 +644,12 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
                            'server_schedule': 1,
                            'windowing': windowing,
                            'tol_level': tol_level,
-                           'disruption': str,
                            'disruption_moment': int,
                            'disruption_size_std': None,
                            'disruption_size': None,
                            'forecast_horizon': forecast_horizon,
                            'kpi': "case_lead_time",
-                           'plot': True,
+                           'plot': False,
                            'detrending': detrending
                            }
 
@@ -830,27 +829,40 @@ def get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scena
     return result_expected, result_stderr
 
 
-def get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level):
+def get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario):
     kpi = resilience_scenario[ResilienceScenarioSets.kpi.value]
-    tol_deviation = tol_level * feature_impulse_shocks[kpi]
+    tol_deviation = resilience_scenario['tol_level'] * feature_impulse_shocks[kpi]
     return tol_deviation
 
+
+def define_rescaling_factor(data_before_disruption, resilience_scenario):
+    feature_impulse_shocks = dict(zip(data_before_disruption.columns, data_before_disruption.std()))
+    feature_impulse_shocks = {key: value * resilience_scenario['disruption_size_std'] for key, value in
+                              feature_impulse_shocks.items()}
+    return feature_impulse_shocks
+
+
+def plot_var_irf(irf_values_scaled, irf_values_scaled_upper, irf_values_scaled_lower, resilience_scenario):
+    if resilience_scenario['plot']:
+        plt.plot(irf_values_scaled.T.values, linestyle='-', label='Expected')
+        plt.plot(irf_values_scaled_upper.T.values, linestyle='--', label='Upper')
+        plt.plot(irf_values_scaled_lower.T.values, linestyle='--', label='Lower')
+        plt.axhline(y=resilience_scenario['tol_deviation'], color='r', linestyle=':')
+        plt.title("Rescaled VAR IRF")
+        plt.grid()
+        plt.show()
+        plt.close()
 
 def resilience_analysis_standard(resilience_scenario,
                                  all_diagnostics,
                                  all_models):
 
-    forecast_horizon = resilience_scenario['forecast_horizon']
-    tol_level = resilience_scenario['tol_level']
     opt_model = get_opt_model(all_diagnostics, all_models)
     data_before_disruption = get_opt_model_data_before(all_diagnostics, all_models)
     data_after_disruption = get_opt_model_data_after(all_diagnostics, all_models)
 
-    # Define response_horizon and update data length after the shock:
-    forecast_horizon_max = define_response_horizon(data_before_disruption, data_after_disruption, resilience_scenario)
-    opt_irf, ir_analysis_successful = get_irf_analysis(opt_model, forecast_horizon_max)
+    opt_irf, ir_analysis_successful = get_irf_analysis(opt_model, resilience_scenario['forecast_horizon_int'])
 
-    #print(f"VAR model std: {feature_impulse_shocks['case_lead_time']}")
     if ir_analysis_successful:
 
         if resilience_scenario['plot']:
@@ -859,17 +871,18 @@ def resilience_analysis_standard(resilience_scenario,
             plt.show()
 
         irf_values, irf_stderr = get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario)
-        feature_impulse_shocks = dict(zip(data_before_disruption.columns, data_before_disruption.std()))
-        tol_deviation = get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level)
-        feature_impulse_shocks = {key: value * resilience_scenario['disruption_size_std'] for key, value in feature_impulse_shocks.items()}
-        irf_values_scaled = rescale_response_values(irf_values, feature_impulse_shocks)
-        irf_stderr_scaled = rescale_response_values(irf_stderr, feature_impulse_shocks)
-        resilience_measures = get_resilience_measure(irf_values_scaled, tol_deviation, resilience_scenario)
+        disruption_magnitude_factor = define_rescaling_factor(data_before_disruption, resilience_scenario)
+        irf_values_scaled = rescale_response_values(irf_values, disruption_magnitude_factor)
+        irf_stderr_scaled = rescale_response_values(irf_stderr, disruption_magnitude_factor)
+
+
+        # get expected resilience measures
+        resilience_measures = get_resilience_measure(irf_values_scaled, resilience_scenario['tol_deviation'], resilience_scenario)
 
         # Extend report with upper values
         q = stats.norm.ppf(1 - 0.01 / 2)
         irf_values_scaled_upper = irf_values_scaled + q * irf_stderr_scaled
-        resilience_measures_upper = get_resilience_measure(irf_values_scaled_upper, tol_deviation, resilience_scenario)
+        resilience_measures_upper = get_resilience_measure(irf_values_scaled_upper, resilience_scenario['tol_deviation'], resilience_scenario)
         scope_columns = ['time_to_impact',
                          'time_to_recover',
                          'recovery_time',
@@ -882,22 +895,14 @@ def resilience_analysis_standard(resilience_scenario,
 
         # Extend report with lower values
         irf_values_scaled_lower = irf_values_scaled - q * irf_stderr_scaled
-        resilience_measures_lower = get_resilience_measure(irf_values_scaled_lower, tol_deviation, resilience_scenario)
+        resilience_measures_lower = get_resilience_measure(irf_values_scaled_lower, resilience_scenario['tol_deviation'], resilience_scenario)
         resilience_measures_lower = resilience_measures_lower[scope_columns]
         resilience_measures_lower.columns = ['lower_' + col for col in resilience_measures_lower.columns]
         resilience_measures = pd.merge(resilience_measures, resilience_measures_lower, left_index=True, right_index=True, how='left')
 
-        if resilience_scenario['plot']:
-            plt.plot(irf_values_scaled.T.values,  linestyle='-', label='Expected')
-            plt.plot(irf_values_scaled_upper.T.values, linestyle='--', label='Upper')
-            plt.plot(irf_values_scaled_lower.T.values, linestyle='--', label='Lower')
-            plt.axhline(y=tol_deviation, color='r', linestyle=':')
-            plt.title("Rescaled VAR IRF")
-            plt.grid()
-            plt.show()
-            plt.close()
+        plot_var_irf(irf_values_scaled, irf_values_scaled_upper, irf_values_scaled_lower, resilience_scenario)
 
-        report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
+        report = create_irf_report(resilience_measures, all_diagnostics, resilience_measures['tol_level'])
         # swap upper and lower end values for the time_to_impact
         report['upper_time_to_impact'], report['lower_time_to_impact'] = report['lower_time_to_impact'], report['upper_time_to_impact']
 
@@ -1111,6 +1116,9 @@ def process_resilience_data(resilience_measures_actual, resilience_measures_esti
     # Reset index
     resilience_measures_combined.reset_index(drop=True, inplace=True)
     resilience_measures_combined['disruption_size_std'] = round(resilience_scenario['disruption_size_std'], 1)
+    resilience_measures_combined['detrending'] = round(resilience_scenario['detrending'], 1)
+    resilience_measures_combined['tol_level'] = round(resilience_scenario['tol_level'], 1)
+    resilience_measures_combined['forecust_horizon'] = round(resilience_scenario['forecust_horizon'], 1)
 
     return resilience_measures_combined
 
@@ -1718,14 +1726,19 @@ def set_simulation_sensitivity_parameters():
     model_complexities = ['deterministic_' + str(item) for item in model_complexity_list]
 
     simulation_parameters = {
-        'picked_arrival_rate': [0.7, 0.9, 1.1, 1.3, 1.5],
+        'picked_arrival_rate': [1.0],
         'normal_arrival_rate':  [0.5],
         'windowing': [30], #[25, 30, 35, 40, 45, 50, 55, 60],
         'process_model': model_options,
         'process_complexity': model_complexities,
-        'detrending': ['detrending_linear_past_4', 'detrending_linear_past_3', 'detrending_linear_past_2'],
-        'tol_level': [0.1, 0.5, 1.0, 2.0],
-        'forecust_horizon': [0.05, 0.1, 0.15, 0.2]
+        'detrending': ['detrending_linear_past_4',
+                       'detrending_linear_past_3',
+                       'detrending_linear_past_2',
+                       'detrending_linear_past_1',
+                       'detrending_linear_future',
+                       'past_avg'],
+        'tol_level': [0.1, 0.5, 1.0, 1.5, 2.0],
+        'forecust_horizon': [0.05, 0.1, 0.15, 0.2, 0.25, 0.3]
     }
     simulation_parameter_combinations = list(product(
         simulation_parameters['picked_arrival_rate'],
@@ -1780,22 +1793,26 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
         all_results = pd.concat([all_results, results], ignore_index=True)
         #all_results.to_csv(f"{folder_name}/results_tenmp_{i}_{len(simulation_parameter_combinations)}.csv")
 
-    # folder_name = create_output_folder()
-    # all_results.to_csv(f"{folder_name}/results.csv")
-    # all_results_grouped = all_results.groupby(sensitivity_par)
-    # all_output = pd.DataFrame()
-    # for group_name, data in all_results_grouped:
-    #     picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity = group_name
-    #     output = resutls_aggregation(data)
-    #     output.reset_index(inplace=True)
-    #     output['picked_arrival_rate'] = picked_arrival_rate
-    #     output['normal_arrival_rate'] = normal_arrival_rate
-    #     output['windowing'] = windowing
-    #     output['process_model'] = process_model
-    #     output['process_complexity'] = process_complexity
-    #     all_output = pd.concat([all_output, output])
-    #
-    # all_output.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
+
+    folder_name = create_output_folder()
+    all_results.to_csv(f"{folder_name}/results.csv")
+    all_results_grouped = all_results.groupby(sensitivity_par)
+    all_output = pd.DataFrame()
+    for group_name, data in all_results_grouped:
+        picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecust_horizon = group_name
+        output = resutls_aggregation(data)
+        output.reset_index(inplace=True)
+        output['picked_arrival_rate'] = picked_arrival_rate
+        output['normal_arrival_rate'] = normal_arrival_rate
+        output['windowing'] = windowing
+        output['process_model'] = process_model
+        output['process_complexity'] = process_complexity
+        output['detrending'] = detrending
+        output['tol_level'] = tol_level
+        output['forecust_horizon'] = forecust_horizon
+        all_output = pd.concat([all_output, output])
+
+    all_output.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
 
 
 def multi_processing(resilience_scenario, num_cores=None, n_runs=100):
@@ -1820,6 +1837,13 @@ def multi_processing(resilience_scenario, num_cores=None, n_runs=100):
                 results['windowing'] = resilience_scenario['windowing']
                 results['process_model'] = resilience_scenario['process_model']
                 results['process_complexity'] = resilience_scenario['process_complexity']
+
+                results['detrending'] = resilience_scenario['process_complexity']
+                results['tol_level'] = resilience_scenario['process_complexity']
+                results['forecust_horizon'] = resilience_scenario['process_complexity']
+
+
+
                 #results['disruption_size_std'] = resilience_scenario['disruption_size_std']
                 all_results = pd.concat([all_results, results], ignore_index=True)
 
@@ -1889,11 +1913,9 @@ if __name__ == "__main__":
     #folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240430_evaluation_test_v1')
     #run_multiprocessing_results_evaluation(folder_name, num_cores=50)
 
-    main(n_runs=20)
+    #main(n_runs=20)
 
-    #multi_processing(num_cores=1, n_runs=1)
-    #multi_processing(num_cores=60, n_runs=200)
-    #run_sensitivity_simulation(num_cores=1, n_runs=1)
+    run_sensitivity_simulation(num_cores=50, n_runs=50)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
