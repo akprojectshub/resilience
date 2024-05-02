@@ -493,6 +493,28 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
     result[IRAfields.max_impact_moment.value] = max_impact_moment
     result[IRAfields.cum_loss.value] = cum_loss
     result_df = pd.DataFrame(result, index=[resilience_scenario['disruption_type']])
+    return result_df
+
+def calc_resilience_measures_actual(time_series, resilience_scenario):
+
+    # Split data based on the shock moment
+    ts_before_shock, ts_after_shock = split_data_by_shock_moment(time_series, resilience_scenario)
+
+    # Define response_horizon and update data length after the shock:
+    response_horizon = define_response_horizon(ts_before_shock, ts_after_shock, resilience_scenario)
+    ts_after_shock = ts_after_shock[:response_horizon]
+
+    # Define tolerated response deviation
+    tol_deviation = define_kpi_tolerated_deviation(ts_before_shock, resilience_scenario)
+
+    # Normalize response
+    response_normalized = actual_response_normalization(ts_before_shock, ts_after_shock, response_horizon, resilience_scenario)  #'past_avg', 'detrending_linear_past_3'
+
+    # plot actual response
+    plot_actual_response(ts_after_shock, response_normalized, tol_deviation, resilience_scenario)
+
+    # main calculations: detect resilience measures given response curve
+    result_df = calc_resilience_measures_actual_from_normalized_response(response_normalized, tol_deviation, resilience_scenario)
 
     result_df['impulse_feature'] = resilience_scenario['disruption_type']
     result_df['estimate_type'] = 'as_is'
@@ -847,37 +869,25 @@ def resilience_analysis_standard(resilience_scenario,
 
     forecast_horizon = resilience_scenario['forecast_horizon']
     tol_level = resilience_scenario['tol_level']
-
     opt_model = get_opt_model(all_diagnostics, all_models)
-    #print(opt_model.summary())
-    #feature_impulse_shocks = set_feature_impulse_shocks(opt_model, 1)
-
-
     data_before_disruption = get_opt_model_data_before(all_diagnostics, all_models)
     data_after_disruption = get_opt_model_data_after(all_diagnostics, all_models)
 
-
-    forecast_horizon_max = int(round(len(data_before_disruption) * forecast_horizon))
-    #forecast_horizon_max = int(round(np.ceil(opt_model.nobs * forecast_horizon), 0))
+    # Define response_horizon and update data length after the shock:
+    forecast_horizon_max = define_response_horizon(data_before_disruption, data_after_disruption, resilience_scenario)
     opt_irf, ir_analysis_successful = get_irf_analysis(opt_model, forecast_horizon_max)
 
-    if resilience_scenario['plot']:
-        opt_irf.plot(impulse=resilience_scenario['disruption_type'], response=resilience_scenario['kpi'])
-        plt.show()
-
-
-    response_normalized, response_std = actual_response_normalization(
-        data_before_disruption.case_lead_time.values,
-        data_after_disruption.case_lead_time.values,
-        forecast_horizon_max,
-        resilience_scenario['detrending'])
-
-    feature_impulse_shocks = dict(zip(data_before_disruption.columns, data_before_disruption.std()))
     #print(f"VAR model std: {feature_impulse_shocks['case_lead_time']}")
     if ir_analysis_successful:
+
+        if resilience_scenario['plot']:
+            opt_irf.plot(impulse=resilience_scenario['disruption_type'], response=resilience_scenario['kpi'])
+            plt.title("Orignal VAR IRF")
+            plt.show()
+
         irf_values, irf_stderr = get_kpi_response_to_impulse_in_disruption_features(opt_irf, resilience_scenario)
+        feature_impulse_shocks = dict(zip(data_before_disruption.columns, data_before_disruption.std()))
         tol_deviation = get_tolerated_kpi_deviation(feature_impulse_shocks, resilience_scenario, tol_level)
-        # ERROR in the line below: TypeError: can't multiply sequence by non-int of type 'float'
         feature_impulse_shocks = {key: value * resilience_scenario['disruption_size_std'] for key, value in feature_impulse_shocks.items()}
         irf_values_scaled = rescale_response_values(irf_values, feature_impulse_shocks)
         irf_stderr_scaled = rescale_response_values(irf_stderr, feature_impulse_shocks)
