@@ -385,28 +385,32 @@ def extract_first_increasing_sequence(nums):
     return sequence
 
 
-def actual_response_normalization(before_shock, after_shock, forecast_horizon, option: str = 'past_avg'):
-
+def actual_response_normalization(ts_before_shock, ts_after_shock, forecast_horizon, resilience_scenario):
+    before_shock = ts_before_shock[resilience_scenario['kpi']].values
+    after_shock = ts_after_shock[resilience_scenario['kpi']].values
+    option = resilience_scenario['detrending']
 
     if option == "past_avg":
         before_shock_mean = np.mean(before_shock)
         response_normalization = after_shock - before_shock_mean
-        std = np.std(before_shock)
+        #std = np.std(before_shock)
     elif option.startswith('detrending_linear'):
         option_par = option.split('_')
         combined_data = np.concatenate((before_shock, after_shock))
         if len(option_par) == 4 and option_par[2] == 'past':
             past_data_length = int(option_par[3])
             combined_data = np.concatenate((before_shock[-past_data_length*forecast_horizon:], after_shock))
+        elif len(option_par) == 3 and option_par[2] == 'future':
+            combined_data = after_shock
+
         detrend_option = option_par[1]
         combined_data_detrend = detrend(combined_data, type=detrend_option)
         response_normalization = combined_data_detrend[-forecast_horizon:]
-        std = np.std(combined_data_detrend[:-forecast_horizon])
-
+        #std = np.std(combined_data_detrend[:-forecast_horizon])
     else:
-        ValueError("Option is not correct. Select 'past_avg', ...")
+        ValueError("Option is not correct. Select 'past_avg', 'detrending_linear', ...")
 
-    return response_normalization, std
+    return response_normalization
 
 
 def define_tolerated_actual_deviation(data_before_disruption, response_horizon, factor, resilience_scenario):
