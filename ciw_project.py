@@ -1118,7 +1118,7 @@ def process_resilience_data(resilience_measures_actual, resilience_measures_esti
     resilience_measures_combined['disruption_size_std'] = round(resilience_scenario['disruption_size_std'], 1)
     resilience_measures_combined['detrending'] = resilience_scenario['detrending']
     resilience_measures_combined['tol_level'] = resilience_scenario['tol_level']
-    resilience_measures_combined['forecust_horizon'] = resilience_scenario['forecust_horizon']
+    resilience_measures_combined['forecast_horizon'] = resilience_scenario['forecast_horizon']
 
     return resilience_measures_combined
 
@@ -1738,7 +1738,7 @@ def set_simulation_sensitivity_parameters():
                        'detrending_linear_future',
                        'past_avg'],
         'tol_level': [0.1, 0.5, 1.0, 1.5, 2.0],
-        'forecust_horizon': [0.05, 0.1, 0.15, 0.2, 0.25, 0.3]
+        'forecast_horizon': [0.05, 0.1, 0.15, 0.2, 0.25, 0.3]
     }
     simulation_parameter_combinations = list(product(
         simulation_parameters['picked_arrival_rate'],
@@ -1748,7 +1748,7 @@ def set_simulation_sensitivity_parameters():
         simulation_parameters['process_complexity'],
         simulation_parameters['detrending'],
         simulation_parameters['tol_level'],
-        simulation_parameters['forecust_horizon'],
+        simulation_parameters['forecast_horizon'],
     ))
 
     # remove combination of complexity zahoransky with model option not zahoransky
@@ -1799,7 +1799,7 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
     all_results_grouped = all_results.groupby(sensitivity_par)
     all_output = pd.DataFrame()
     for group_name, data in all_results_grouped:
-        picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecust_horizon = group_name
+        picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecast_horizon = group_name
         output = resutls_aggregation(data)
         output.reset_index(inplace=True)
         output['picked_arrival_rate'] = picked_arrival_rate
@@ -1809,7 +1809,7 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
         output['process_complexity'] = process_complexity
         output['detrending'] = detrending
         output['tol_level'] = tol_level
-        output['forecust_horizon'] = forecust_horizon
+        output['forecast_horizon'] = forecast_horizon
         all_output = pd.concat([all_output, output])
 
     all_output.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
