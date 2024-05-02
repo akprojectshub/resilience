@@ -694,7 +694,7 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
                            'disruption_size': None,
                            'forecast_horizon': forecast_horizon,
                            'kpi': "case_lead_time",
-                           'plot': True,
+                           'plot': False,
                            'detrending': detrending
                            }
 
@@ -1171,10 +1171,17 @@ def process_resilience_data(resilience_measures_actual, resilience_measures_esti
     columns_to_round = ['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']
     resilience_measures_combined[columns_to_round] = resilience_measures_combined[columns_to_round].round(decimals=1)
 
+    # add simulation attributes
     resilience_measures_combined['disruption_size_std'] = round(resilience_scenario['disruption_size_std'], 1)
     resilience_measures_combined['detrending'] = resilience_scenario['detrending']
     resilience_measures_combined['tol_level'] = resilience_scenario['tol_level']
     resilience_measures_combined['forecast_horizon'] = resilience_scenario['forecast_horizon']
+    resilience_measures_combined['disruption_type'] = resilience_scenario['disruption_type']
+    resilience_measures_combined['picked_arrival_rate'] = resilience_scenario['arrivals']['rates'][1]
+    resilience_measures_combined['normal_arrival_rate'] = resilience_scenario['arrivals']['rates'][0]
+    resilience_measures_combined['windowing'] = resilience_scenario['windowing']
+    resilience_measures_combined['process_model'] = resilience_scenario['process_model']
+    resilience_measures_combined['process_complexity'] = resilience_scenario['process_complexity']
 
     if resilience_scenario['plot']:
         focus = ['estimate_type', 'time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']
@@ -1770,7 +1777,7 @@ def update_simulation_scenario(resilience_scenario, specific_sim_setting):
     return resilience_scenario
 
 
-def set_simulation_sensitivity_parameters():
+def set_simulation_sensitivity_parameters(n_runs: int = 100):
     model_option_list = [1]
     model_complexity_list = [2]
 
@@ -1810,7 +1817,26 @@ def set_simulation_sensitivity_parameters():
     # Remove combination where picked arrival rate <= normal arrival rate.
     simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations_keep if item[0] > item[1]]
 
-    return simulation_parameter_combinations_keep, list(simulation_parameters.keys())
+    all_arguments = []
+    for i, specific_sim_setting in enumerate(simulation_parameter_combinations):
+
+
+        picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecast_horizon = specific_sim_setting
+        resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals',
+                                                      process_model=process_model,
+                                                      process_complexity=process_complexity,
+                                                      windowing=windowing,
+                                                      pick_arrival_rate=picked_arrival_rate,
+                                                      normal_arrival_rate=normal_arrival_rate,
+                                                      detrending=detrending,
+                                                      tol_level=tol_level,
+                                                      forecast_horizon=forecast_horizon
+                                                      )
+
+        arguments = [resilience_scenario] * n_runs
+        all_arguments.extend(arguments)
+
+    return all_arguments, list(simulation_parameters.keys())
 
 
 def create_output_folder():
@@ -1825,25 +1851,21 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
 
     all_results = pd.DataFrame()
 
-    simulation_parameter_combinations, sensitivity_par = set_simulation_sensitivity_parameters()
-    for i, specific_sim_setting in enumerate(simulation_parameter_combinations):
-        print(f"Set experiment {i} from {len(simulation_parameter_combinations)} for: {specific_sim_setting}")
-        picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecast_horizon = specific_sim_setting
-        resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals',
-                                                      process_model=process_model,
-                                                      process_complexity=process_complexity,
-                                                      windowing=windowing,
-                                                      pick_arrival_rate=picked_arrival_rate,
-                                                      normal_arrival_rate=normal_arrival_rate,
-                                                      detrending = detrending,
-                                                      tol_level = tol_level,
-                                                      forecast_horizon = forecast_horizon
-                                                      )
-        #resilience_scenario = update_simulation_scenario(resilience_scenario, specific_sim_setting)
-        results = multi_processing(resilience_scenario, num_cores=num_cores, n_runs=n_runs)
-        results['simulation_id'] = len(all_results) / len(results) + 1
-        all_results = pd.concat([all_results, results], ignore_index=True)
-        #all_results.to_csv(f"{folder_name}/results_tenmp_{i}_{len(simulation_parameter_combinations)}.csv")
+    arguments, sensitivity_par = set_simulation_sensitivity_parameters(n_runs)
+    all_results = pd.DataFrame()
+
+    # Multiprocessing setup
+    if num_cores is None:
+        num_cores = cpu_count() - 2
+
+    freeze_support()  # for Windows support
+    tqdm.set_lock(RLock())  # for managing output contention
+
+    with Pool(num_cores, initializer=tqdm.set_lock, initargs=(tqdm.get_lock(),)) as p:
+        for results in tqdm(p.imap(run_experiment, arguments), desc="Running Experiments", total=len(arguments)):
+            if results is not None:
+                results['experiment_id'] = len(all_results) / len(results) + 1
+                all_results = pd.concat([all_results, results], ignore_index=True)
 
 
     folder_name = create_output_folder()
@@ -1889,14 +1911,10 @@ def multi_processing(resilience_scenario, num_cores=None, n_runs=100):
                 results['windowing'] = resilience_scenario['windowing']
                 results['process_model'] = resilience_scenario['process_model']
                 results['process_complexity'] = resilience_scenario['process_complexity']
-
                 results['detrending'] = resilience_scenario['process_complexity']
                 results['tol_level'] = resilience_scenario['process_complexity']
                 results['forecust_horizon'] = resilience_scenario['process_complexity']
-
-
-
-                #results['disruption_size_std'] = resilience_scenario['disruption_size_std']
+                results['disruption_size_std'] = resilience_scenario['disruption_size_std']
                 all_results = pd.concat([all_results, results], ignore_index=True)
 
     return all_results
@@ -1965,9 +1983,9 @@ if __name__ == "__main__":
     #folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240430_evaluation_test_v1')
     #run_multiprocessing_results_evaluation(folder_name, num_cores=50)
 
-    main(n_runs=20)
+    #main(n_runs=20)
 
-    #run_sensitivity_simulation(num_cores=50, n_runs=50)
+    run_sensitivity_simulation(num_cores=50, n_runs=50)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
