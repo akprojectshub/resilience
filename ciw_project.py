@@ -1299,14 +1299,14 @@ def run_experiment(resilience_scenario):
     while run < max_runs:
         result = experiment(resilience_scenario)
         run += 1
-        if run > 1:
-            print(f"Run in progress: {run + 1}")
+        #if run > 1:
+        #    print(f"Run in progress: {run + 1}")
         if result is not None:
-            if run > 1:
-                print(f"Results achieved after {run} runs")
+            #if run > 1:
+            #    print(f"Results achieved after {run} runs")
             return result
 
-
+    return result
 
 def experiment(resilience_scenario):
 
@@ -1339,7 +1339,7 @@ def experiment(resilience_scenario):
         combined_resilience_results = process_resilience_data(resilience_measures_actual, resilience_measures_estimated, resilience_scenario)
         return combined_resilience_results
     else:
-        print(f"No adequate model found!")
+        #print(f"No adequate model found!")
         return None
 
 
@@ -1784,18 +1784,21 @@ def set_simulation_sensitivity_parameters(n_runs: int = 100):
     model_options = ['linear_' + str(item) for item in model_option_list]
     model_complexities = ['deterministic_' + str(item) for item in model_complexity_list]
 
+    detrending_options = [
+        'past_avg',
+        'detrending_linear_past_2',
+        'detrending_linear_future',
+        'detrending_linear_center_2',
+        'detrending_quadratic_past_2',
+        'detrending_ma_past_2_w_5']
+
     simulation_parameters = {
         'picked_arrival_rate': [1.0],
         'normal_arrival_rate':  [0.5],
         'windowing': [30], #[25, 30, 35, 40, 45, 50, 55, 60],
         'process_model': model_options,
         'process_complexity': model_complexities,
-        'detrending': ['detrending_linear_past_4',
-                       'detrending_linear_past_3',
-                       'detrending_linear_past_2',
-                       'detrending_linear_past_1',
-                       'detrending_linear_future',
-                       'past_avg'],
+        'detrending': detrending_options,
         'tol_level': [0.1, 0.5, 1.0, 1.5, 2.0],
         'forecast_horizon': [0.05, 0.1, 0.15, 0.2, 0.25, 0.3]
     }
