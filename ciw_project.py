@@ -914,15 +914,19 @@ def resilience_analysis_standard(resilience_scenario,
         resilience_measures_lower.columns = ['lower_' + col for col in resilience_measures_lower.columns]
         resilience_measures = pd.merge(resilience_measures, resilience_measures_lower, left_index=True, right_index=True, how='left')
 
-        report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
+        if resilience_scenario['plot']:
+            plt.plot(irf_values_scaled.T.values,  linestyle='-', label='Expected')
+            plt.plot(irf_values_scaled_upper.T.values, linestyle='--', label='Upper')
+            plt.plot(irf_values_scaled_lower.T.values, linestyle='--', label='Lower')
+            plt.axhline(y=tol_deviation, color='r', linestyle=':')
+            plt.title("Rescaled VAR IRF")
+            plt.grid()
+            plt.show()
+            plt.close()
 
+        report = create_irf_report(resilience_measures, all_diagnostics, tol_level)
         # swap upper and lower end values for the time_to_impact
         report['upper_time_to_impact'], report['lower_time_to_impact'] = report['lower_time_to_impact'], report['upper_time_to_impact']
-
-        #resilience_scenario['estimated_response'] = {}
-        #resilience_scenario['estimated_response']['upper'] = irf_values_scaled_upper
-        #resilience_scenario['estimated_response']['expected'] = irf_values_scaled
-        #resilience_scenario['estimated_response']['lower'] = resilience_measures_lower
 
     else:
         resilience_measures = get_resilience_measure(None, 'failed', resilience_scenario)
