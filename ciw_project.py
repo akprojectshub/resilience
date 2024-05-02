@@ -1130,10 +1130,18 @@ def process_resilience_data(resilience_measures_actual, resilience_measures_esti
 
     # Reset index
     resilience_measures_combined.reset_index(drop=True, inplace=True)
+    # round values
+    columns_to_round = ['time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']
+    resilience_measures_combined[columns_to_round] = resilience_measures_combined[columns_to_round].round(decimals=1)
+
     resilience_measures_combined['disruption_size_std'] = round(resilience_scenario['disruption_size_std'], 1)
     resilience_measures_combined['detrending'] = resilience_scenario['detrending']
     resilience_measures_combined['tol_level'] = resilience_scenario['tol_level']
     resilience_measures_combined['forecast_horizon'] = resilience_scenario['forecast_horizon']
+
+    if resilience_scenario['plot']:
+        focus = ['estimate_type', 'time_to_impact', 'recovery_time', 'maximum_impact', 'cum_loss']
+        print(resilience_measures_combined.loc[:,focus])
 
     return resilience_measures_combined
 
@@ -1277,9 +1285,6 @@ def experiment(resilience_scenario):
 
     # ESTIMATE DISRUPTION MAGNITUDE
     resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
-    # if resilience_scenario['disruption_size_std'] is None:
-    #     print(f"No disruption impact detected")
-    #     return None
 
     # CALCULATE ESTIMATED RESILIENCE MEASURES
     resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
@@ -1287,12 +1292,7 @@ def experiment(resilience_scenario):
     resilience_measures_actual = pd.concat([resilience_measures_actual,resilience_measures_estimated_nonpar])
 
     if not resilience_measures_estimated.empty:
-
         combined_resilience_results = process_resilience_data(resilience_measures_actual, resilience_measures_estimated, resilience_scenario)
-        if resilience_scenario['plot']:
-            print(combined_resilience_results.loc[:,['estimate_type', 'time_to_impact', 'recovery_time', 'disruption_size_std']])
-            print(combined_resilience_results.loc[:,['estimate_type', 'maximum_impact', 'cum_loss', 'disruption_size_std']])
-
         return combined_resilience_results
     else:
         print(f"No adequate model found!")
