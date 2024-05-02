@@ -473,7 +473,7 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
         recovery_time = len(deviation_period_index_relevant)
         max_impact_moment, max_impact = max(enumerate(deviation_period_value_relevant), key=lambda x: x[1])
         max_impact_moment = deviation_period_index_relevant[max_impact_moment]
-        cum_loss = integrate.trapezoid(deviation_period_value_relevant-tol_deviation)
+        cum_loss = integrate.trapezoid(np.array(deviation_period_value_relevant)-tol_deviation)
 
     else:
         time_to_impact = 0
