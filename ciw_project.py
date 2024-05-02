@@ -1116,9 +1116,9 @@ def process_resilience_data(resilience_measures_actual, resilience_measures_esti
     # Reset index
     resilience_measures_combined.reset_index(drop=True, inplace=True)
     resilience_measures_combined['disruption_size_std'] = round(resilience_scenario['disruption_size_std'], 1)
-    resilience_measures_combined['detrending'] = round(resilience_scenario['detrending'], 1)
-    resilience_measures_combined['tol_level'] = round(resilience_scenario['tol_level'], 1)
-    resilience_measures_combined['forecust_horizon'] = round(resilience_scenario['forecust_horizon'], 1)
+    resilience_measures_combined['detrending'] = resilience_scenario['detrending']
+    resilience_measures_combined['tol_level'] = resilience_scenario['tol_level']
+    resilience_measures_combined['forecust_horizon'] = resilience_scenario['forecust_horizon']
 
     return resilience_measures_combined
 
