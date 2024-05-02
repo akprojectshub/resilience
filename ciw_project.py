@@ -1319,10 +1319,13 @@ def calc_CI_hits(results, option: str = 'CI_hits', groupby: str = 'experiment_id
             elif option == 'CI_hits_u':
                 is_within_range = 1 if as_is_value <= upper_value else 0
             elif option == 'CI_hits_l':
-                is_within_range = 1 if as_is_value <= lower_value else 0
+                is_within_range = 1 if as_is_value >= lower_value else 0
             elif option == 'CI_hits_u_nonpar':
                 non_par = grouped_data.loc[(results['estimate_type'] == 'nonpar'), measure].values[0]
                 is_within_range = 1 if as_is_value <= non_par else 0
+            elif option == 'CI_hits_l_nonpar':
+                non_par = grouped_data.loc[(results['estimate_type'] == 'nonpar'), measure].values[0]
+                is_within_range = 1 if as_is_value >= non_par else 0
             else:
                 ValueError(f"Wrong option {option}. Use CI_hits, CI_hits_u, or CI_hits_l")
             output[measure].append(is_within_range)
@@ -1642,11 +1645,17 @@ def resutls_aggregation(results, folder_name=None, remove_outliers=False, groupb
     # MEASURE: count how many times CI covers the actual values
     output_CI_hits_df = calc_CI_hits(results, option='CI_hits', groupby=groupby)
     output_CI_hits_df_u = calc_CI_hits(results, option='CI_hits_u', groupby=groupby)
-    #output_CI_hits_df_l = calc_CI_hits(results, option='CI_hits_l', groupby=groupby)
+    output_CI_hits_df_l = calc_CI_hits(results, option='CI_hits_l', groupby=groupby)
     try:
         output_CI_hits_df_u_nonpar = calc_CI_hits(results, option='CI_hits_u_nonpar', groupby=groupby)
     except:
         output_CI_hits_df_u_nonpar = None
+    try:
+        output_CI_hits_df_l_nonpar = calc_CI_hits(results, option='CI_hits_l_nonpar', groupby=groupby)
+    except:
+        output_CI_hits_df_l_nonpar = None
+
+
     # MEASURE: Calculate point deviation
     output_agg_point_deviation = calc_agg_point_deviation(results)
 
@@ -1662,9 +1671,10 @@ def resutls_aggregation(results, folder_name=None, remove_outliers=False, groupb
     #output_agg_CI_dist_coverage_df = calc_CI_dist_coverage(output_hist, output_CI)
 
     combined_df = pd.concat([output_CI_hits_df,
+                             output_CI_hits_df_l,
                              output_CI_hits_df_u,
                              output_CI_hits_df_u_nonpar,
-                             #output_CI_hits_df_l,
+                             output_CI_hits_df_l_nonpar,
                              output_agg_point_deviation
                              #output_agg_MAPE
                              ], ignore_index=False)
