@@ -1332,7 +1332,8 @@ def experiment(resilience_scenario):
 
     # PRINT TIME SERIES
     if resilience_scenario['plot']:
-        plot_time_series(time_series, resilience_scenario['disruption_moment'])
+        plot_time_series(time_series, resilience_scenario)
+
 
     # CALCULATE ACTUAL RESILIENCE MEASURES
     resilience_measures_actual, resilience_scenario = calc_resilience_measures_actual(time_series, resilience_scenario)
@@ -1740,13 +1741,13 @@ def resutls_aggregation(results, folder_name=None, remove_outliers=False, groupb
 
 def main(n_runs: int = 20):
     resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals',
-                                                  process_model='linear_1',
-                                                  process_complexity='deterministic_2',
+                                                  process_model='zahoransky', #linear_1
+                                                  process_complexity='zahoransky', #deterministic_2
                                                   windowing=30,
-                                                  pick_arrival_rate=1.0,
-                                                  normal_arrival_rate=0.5,
-                                                  tol_level = 0.1,
-                                                  detrending = 'detrending_linear_past_1', #detrending_linear_past_3
+                                                  pick_arrival_rate=1.3,
+                                                  normal_arrival_rate=0.4,
+                                                  tol_level = 0.5,
+                                                  detrending = 'detrending_linear_past_2', #detrending_linear_past_3
                                                   forecast_horizon = 0.05)
     all_results = pd.DataFrame()
 
