@@ -1790,29 +1790,41 @@ def update_simulation_scenario(resilience_scenario, specific_sim_setting):
 
 def set_simulation_sensitivity_parameters(n_runs: int = 100):
     model_option_list = [1]
-    model_complexity_list = [2]
-
     model_options = ['linear_' + str(item) for item in model_option_list]
+    model_complexity_list = [2]
     model_complexities = ['deterministic_' + str(item) for item in model_complexity_list]
 
     detrending_options = [
-        'past_avg',
+        #'past_avg',
         'detrending_linear_past_2',
-        'detrending_linear_future',
-        'detrending_linear_center_2',
-        'detrending_quadratic_past_2',
-        'detrending_ma_past_2_w_5']
+        #'detrending_linear_future',
+        #'detrending_linear_center_2',
+        #'detrending_quadratic_past_2',
+        #'detrending_ma_past_2_w_5'
+        ]
 
+    # simulation_parameters for Zahoransky experiment
     simulation_parameters = {
-        'picked_arrival_rate': [1.0],
-        'normal_arrival_rate':  [0.5],
-        'windowing': [30], #[25, 30, 35, 40, 45, 50, 55, 60],
-        'process_model': model_options,
-        'process_complexity': model_complexities,
+        'picked_arrival_rate': [0.7, 1.0, 1.3],
+        'normal_arrival_rate':  [0.45, 0.5, 0.55], #[0.3, 0.35, 0.4, 0.45, 0.5, 0.55]
+        'windowing': [30, 40, 50], #[25, 30, 35, 40, 45, 50, 55, 60]
+        'process_model': ['zahoransky'],
+        'process_complexity': ['zahoransky'],
         'detrending': detrending_options,
-        'tol_level': [0.1, 0.5, 1.0, 1.5, 2.0],
-        'forecast_horizon': [0.05, 0.1, 0.15, 0.2, 0.25, 0.3]
+        'tol_level': [0.05, 0.1, 0.25],
+        'forecast_horizon': [0.05, 0.1, 0.15]
     }
+
+    # simulation_parameters = {
+    #     'picked_arrival_rate': [1.0],
+    #     'normal_arrival_rate':  [0.5],
+    #     'windowing': [30], #[25, 30, 35, 40, 45, 50, 55, 60],
+    #     'process_model': model_options,
+    #     'process_complexity': model_complexities,
+    #     'detrending': detrending_options,
+    #     'tol_level': [0.1, 0.5, 1.0, 1.5, 2.0],
+    #     'forecast_horizon': [0.05, 0.1, 0.15, 0.2, 0.25, 0.3]
+    # }
     simulation_parameter_combinations = list(product(
         simulation_parameters['picked_arrival_rate'],
         simulation_parameters['normal_arrival_rate'],
@@ -1825,11 +1837,11 @@ def set_simulation_sensitivity_parameters(n_runs: int = 100):
     ))
 
     # remove combination of complexity zahoransky with model option not zahoransky
-    simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations if not (item[3] == 'zahoransky' and item[4] != 'zahoransky')]
+    #simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations if not (item[3] == 'zahoransky' and item[4] != 'zahoransky')]
     # Remove combination where normal arrival rate > processing time
-    simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations_keep if item[1] <= float(item[4].split('_')[-1])]
+    #simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations_keep if item[1] <= float(item[4].split('_')[-1])]
     # Remove combination where picked arrival rate <= normal arrival rate.
-    simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations_keep if item[0] > item[1]]
+    #simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations_keep if item[0] > item[1]]
 
     all_arguments = []
     for i, specific_sim_setting in enumerate(simulation_parameter_combinations):
