@@ -537,7 +537,13 @@ def calc_resilience_measures_actual(time_series, resilience_scenario):
     return result_df, resilience_scenario
 
 
-def plot_time_series(time_series, shock_moment = None):
+def plot_time_series(time_series, resilience_scenario):
+
+    norm_arrivals = resilience_scenario['arrivals']['rates'][0]
+    pick_arrival = resilience_scenario['arrivals']['rates'][1]
+    windowing = resilience_scenario['windowing']
+    shock_moment = resilience_scenario['disruption_moment']
+
     fig, axes = plt.subplots(nrows=len(time_series.columns), ncols=1, figsize=(10, 8))
 
     # Plot each column in a separate subplot
@@ -546,6 +552,7 @@ def plot_time_series(time_series, shock_moment = None):
         axes[i].set_ylabel(column)
         if shock_moment is not None:
             axes[i].axvline(x=shock_moment, color='r', linestyle='--')
+    plt.title(f"Arrival rate: {norm_arrivals}, pick arrival: {pick_arrival}, windowing {windowing}")
 
     plt.tight_layout()
     plt.show()
@@ -572,8 +579,8 @@ def create_network(resilience_scenario):
 
     # Define model (using a routing matrix)
     routing_matrix = resilience_scenario['routing_matrix']
-    if resilience_scenario['plot']:
-        visualize_network(routing_matrix)
+    #if resilience_scenario['plot']:
+    #    visualize_network(routing_matrix)
 
     num_nodes = len(routing_matrix)
 
