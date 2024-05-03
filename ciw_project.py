@@ -572,6 +572,9 @@ def create_network(resilience_scenario):
 
     # Define model (using a routing matrix)
     routing_matrix = resilience_scenario['routing_matrix']
+    if resilience_scenario['plot']:
+        visualize_network(routing_matrix)
+
     num_nodes = len(routing_matrix)
 
     # Disruption in the arrivals
