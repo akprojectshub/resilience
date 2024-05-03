@@ -1715,36 +1715,18 @@ def calc_agg_point_deviation(all_results):
 
 def resutls_aggregation(results, folder_name=None, remove_outliers=False, groupby: str = 'experiment_id'):
 
-    if remove_outliers:
-        output_hist_filtered, output_CI_filtered = get_hist_and_CI(results, remove_outliers=[remove_outliers, 'iqr', 1.0])
-    else:
-        output_hist, output_CI = get_hist_and_CI(results, remove_outliers=[remove_outliers, None, None])
-
-    #histogram_with_master_CI(output_hist, output_CI, folder_name, plot=False, save=True)
-    #histogram_with_minor_CI(output_hist, output_CI, folder_name, plot=False, save=True)
-    #boxplot_with_master_CI(output_hist, output_CI, folder_name, plot=False, save=True)
-
     # MEASURE: count how many times CI covers the actual values
     output_CI_hits_df = calc_CI_hits(results, option='CI_hits', groupby=groupby)
     output_CI_hits_df_u = calc_CI_hits(results, option='CI_hits_u', groupby=groupby)
     output_CI_hits_df_l = calc_CI_hits(results, option='CI_hits_l', groupby=groupby)
-    try:
-        output_CI_hits_df_u_nonpar = calc_CI_hits(results, option='CI_hits_u_nonpar', groupby=groupby)
-    except:
-        output_CI_hits_df_u_nonpar = None
-    try:
-        output_CI_hits_df_l_nonpar = calc_CI_hits(results, option='CI_hits_l_nonpar', groupby=groupby)
-    except:
-        output_CI_hits_df_l_nonpar = None
-
+    output_CI_hits_df_u_nonpar = calc_CI_hits(results, option='CI_hits_u_nonpar', groupby=groupby)
+    output_CI_hits_df_l_nonpar = calc_CI_hits(results, option='CI_hits_l_nonpar', groupby=groupby)
 
     # MEASURE: Calculate point deviation
-    output_agg_point_deviation = calc_agg_point_deviation(results)
+    #output_agg_point_deviation = calc_agg_point_deviation(results)
 
     # MEASURE: Calculate point deviation
     #output_agg_MAPE = calc_MAPE(results)
-
-
 
     # MEASURE: Get master CI overlap ration for each measure
     #output_agg_CI_overlap_df = calc_CI_overlap(output_CI)
@@ -1753,11 +1735,11 @@ def resutls_aggregation(results, folder_name=None, remove_outliers=False, groupb
     #output_agg_CI_dist_coverage_df = calc_CI_dist_coverage(output_hist, output_CI)
 
     combined_df = pd.concat([output_CI_hits_df,
-                             output_CI_hits_df_l,
                              output_CI_hits_df_u,
+                             output_CI_hits_df_l,
                              output_CI_hits_df_u_nonpar,
                              output_CI_hits_df_l_nonpar,
-                             output_agg_point_deviation
+                             #output_agg_point_deviation
                              #output_agg_MAPE
                              ], ignore_index=False)
     combined_df['filtering'] = remove_outliers
@@ -1768,11 +1750,11 @@ def main(n_runs: int = 20):
     resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals',
                                                   process_model='zahoransky', #linear_1
                                                   process_complexity='zahoransky', #deterministic_2
-                                                  windowing=30,
-                                                  pick_arrival_rate=1.3,
-                                                  normal_arrival_rate=0.4,
+                                                  windowing=40,
+                                                  pick_arrival_rate=1.2,
+                                                  normal_arrival_rate=0.5,
                                                   tol_level = 0.5,
-                                                  detrending = 'detrending_linear_past_2', #detrending_linear_past_3
+                                                  detrending = 'detrending_ma_past_2', #detrending_linear_past_3
                                                   forecast_horizon = 0.05)
     all_results = pd.DataFrame()
 
@@ -1820,36 +1802,37 @@ def set_simulation_sensitivity_parameters(n_runs: int = 100):
     model_complexities = ['deterministic_' + str(item) for item in model_complexity_list]
 
     detrending_options = [
-        'past_avg',
+        #'past_avg',
         'detrending_linear_past_2',
         'detrending_linear_future',
-        'detrending_linear_center_2',
-        'detrending_quadratic_past_2',
-        'detrending_ma_past_2'
-        ]
-    # simulation_parameters for Zahoransky experiment (short)
-    simulation_parameters = {
-        'picked_arrival_rate': [1.0],
-        'normal_arrival_rate':  [0.5], #[0.3, 0.35, 0.4, 0.45, 0.5, 0.55]
-        'windowing': [40], #[25, 30, 35, 40, 45, 50, 55, 60]
-        'process_model': ['zahoransky'],
-        'process_complexity': ['zahoransky'],
-        'detrending': detrending_options,
-        'tol_level': [0.1],
-        'forecast_horizon': [0.05]
-    }
+        #'detrending_linear_center_2',
+        #'detrending_quadratic_past_2',
+        'detrending_ma_past_2',
 
-    # simulation_parameters for Zahoransky experiment
+    ]
+    # simulation_parameters for Zahoransky experiment (short)
     # simulation_parameters = {
-    #     'picked_arrival_rate': [0.7, 1.0, 1.3],
-    #     'normal_arrival_rate':  [0.45, 0.5, 0.55], #[0.3, 0.35, 0.4, 0.45, 0.5, 0.55]
-    #     'windowing': [30, 40, 50], #[25, 30, 35, 40, 45, 50, 55, 60]
+    #     'picked_arrival_rate': [1.0],
+    #     'normal_arrival_rate':  [0.5], #[0.3, 0.35, 0.4, 0.45, 0.5, 0.55]
+    #     'windowing': [40], #[25, 30, 35, 40, 45, 50, 55, 60]
     #     'process_model': ['zahoransky'],
     #     'process_complexity': ['zahoransky'],
     #     'detrending': detrending_options,
-    #     'tol_level': [0.05, 0.1, 0.25],
-    #     'forecast_horizon': [0.05, 0.1, 0.15]
+    #     'tol_level': [0.1],
+    #     'forecast_horizon': [0.05]
     # }
+
+    # simulation_parameters for Zahoransky experiment
+    simulation_parameters = {
+        'picked_arrival_rate': [0.7, 1.0, 1.3, 1.5],
+        'normal_arrival_rate':  [0.45, 0.5, 0.55],
+        'windowing': [30, 35, 40, 45, 50], #[25, 30, 35, 40, 45, 50, 55, 60]
+        'process_model': ['zahoransky'],
+        'process_complexity': ['zahoransky'],
+        'detrending': detrending_options,
+        'tol_level': [0.1, 0.2, 0.3, 0.4, 0.5],
+        'forecast_horizon': [0.05, 0.1, 0.15]
+    }
 
     # simulation_parameters = {
     #     'picked_arrival_rate': [1.0],
@@ -1948,6 +1931,21 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
         all_output = pd.concat([all_output, output])
 
     all_output.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
+
+
+def extend_results_with_scenario_info(results, resilience_scenario):
+    results['disruption_type'] = resilience_scenario['disruption_type']
+    results['picked_arrival_rate'] = resilience_scenario['arrivals']['rates'][1]
+    results['normal_arrival_rate'] = resilience_scenario['arrivals']['rates'][0]
+    results['windowing'] = resilience_scenario['windowing']
+    results['process_model'] = resilience_scenario['process_model']
+    results['process_complexity'] = resilience_scenario['process_complexity']
+    results['detrending'] = resilience_scenario['process_complexity']
+    results['tol_level'] = resilience_scenario['process_complexity']
+    results['forecust_horizon'] = resilience_scenario['process_complexity']
+    results['disruption_size_std'] = resilience_scenario['disruption_size_std']
+
+    return results
 
 
 def multi_processing(resilience_scenario, num_cores=None, n_runs=100):
