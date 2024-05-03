@@ -1148,7 +1148,8 @@ def set_disruption_magnitude(time_series, resilience_scenario):
     # Define data before and after the disruption
     data_before_disruption = time_series.loc[:shock_index-1]
     data_after_disruption = time_series.loc[shock_index:]
-    horizon_cut = min(int(resilience_scenario['forecast_horizon'] * len(data_before_disruption)), len(data_after_disruption))
+
+    horizon_cut = define_response_horizon(data_before_disruption, data_after_disruption, resilience_scenario)
     data_after_disruption = data_after_disruption[:horizon_cut]
 
     avg_before_disruption = data_before_disruption[disruption_feature].mean()
