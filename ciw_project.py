@@ -1336,11 +1336,8 @@ def run_experiment(resilience_scenario):
     while run < max_runs:
         result = experiment(resilience_scenario)
         run += 1
-        #if run > 1:
-        #    print(f"Run in progress: {run + 1}")
         if result is not None:
-            #if run > 1:
-            #    print(f"Results achieved after {run} runs")
+            result = extend_results_with_scenario_info(result, resilience_scenario)
             return result
 
     return result
@@ -1917,7 +1914,6 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
     all_results = pd.DataFrame()
 
     arguments, sensitivity_par = set_simulation_sensitivity_parameters(n_runs)
-    all_results = pd.DataFrame()
 
     # Multiprocessing setup
     if num_cores is None:
