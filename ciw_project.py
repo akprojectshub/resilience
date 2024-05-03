@@ -967,6 +967,9 @@ def resilience_analysis_standard(resilience_scenario,
         report = create_irf_report(resilience_measures, all_diagnostics, resilience_measures['tol_level'])
         # swap upper and lower end values for the time_to_impact
         report['upper_time_to_impact'], report['lower_time_to_impact'] = report['lower_time_to_impact'], report['upper_time_to_impact']
+        # If expected bound for time_to_impact is 0 and lower bound > 0, we replace the 0 value with lower bound value + 1:
+        if report['time_to_impact'].values[0] == 0.0 and report['lower_time_to_impact'].values[0] > report['time_to_impact'].values[0]:
+           report['time_to_impact'] = report['lower_time_to_impact'] + 1
         # If upper bound for time_to_impact is not detected, we replace the 0 value with expected value + 1:
         if report['upper_time_to_impact'].values[0] == 0.0 and report['upper_time_to_impact'].values[0] < report['time_to_impact'].values[0]:
            report['upper_time_to_impact'] = report['time_to_impact'] + 1
