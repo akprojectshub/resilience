@@ -1822,13 +1822,13 @@ def set_simulation_sensitivity_parameters(n_runs: int = 100):
         'detrending_linear_future',
         'detrending_linear_center_2',
         'detrending_quadratic_past_2',
-        'detrending_ma_past_2_w_5'
+        'detrending_ma_past_2'
         ]
     # simulation_parameters for Zahoransky experiment (short)
     simulation_parameters = {
         'picked_arrival_rate': [1.0],
         'normal_arrival_rate':  [0.5], #[0.3, 0.35, 0.4, 0.45, 0.5, 0.55]
-        'windowing': [30, 40, 50], #[25, 30, 35, 40, 45, 50, 55, 60]
+        'windowing': [40], #[25, 30, 35, 40, 45, 50, 55, 60]
         'process_model': ['zahoransky'],
         'process_complexity': ['zahoransky'],
         'detrending': detrending_options,
