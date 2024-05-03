@@ -1119,6 +1119,26 @@ def calc_resilience_measures_estimated(time_series, resilience_scenario):
     return irf_results
 
 
+def set_disruption_magnitude_new(time_series, resilience_scenario):
+    # Define the shock moment
+    shock_index = resilience_scenario['disruption_moment']
+    disruption_feature = resilience_scenario['disruption_type']
+
+    # Define data before and after the disruption
+    data_before_disruption = time_series.loc[:shock_index - 1]
+    max_deviation_value = time_series.loc[shock_index][disruption_feature]
+
+    avg_before_disruption = data_before_disruption[disruption_feature].mean()
+    std_before_disruption = data_before_disruption[disruption_feature].std()
+    deviation = (max_deviation_value - avg_before_disruption)
+    resilience_scenario['disruption_size'] = round(deviation, 1)
+    deviation_in_std = deviation / std_before_disruption
+    resilience_scenario['disruption_size_std'] = round(deviation_in_std, 1)
+
+    if resilience_scenario['plot']:
+        print(f"disruption magnitude: {resilience_scenario['disruption_size_std']}")
+    return resilience_scenario
+
 def set_disruption_magnitude(time_series, resilience_scenario):
 
     # Define the shock moment
@@ -1339,7 +1359,8 @@ def experiment(resilience_scenario):
     resilience_measures_actual, resilience_scenario = calc_resilience_measures_actual(time_series, resilience_scenario)
 
     # ESTIMATE DISRUPTION MAGNITUDE
-    resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
+    #resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
+    resilience_scenario = set_disruption_magnitude_new(time_series, resilience_scenario)
 
     # CALCULATE ESTIMATED RESILIENCE MEASURES
     resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
