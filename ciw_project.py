@@ -423,8 +423,8 @@ def actual_response_normalization(ts_before_shock, ts_after_shock, forecast_hori
         # remove linear trend from the central data
         response_normalization = Y[-forecast_horizon:] - preds[-forecast_horizon:]
     elif option.startswith('detrending_ma'):
-        window = int(option.split('_')[3])
-        past_data_length = int(option.split('_')[5])
+        past_data_length = int(option.split('_')[3])
+        window = max(np.ceil((past_data_length * forecast_horizon + forecast_horizon) * 0.1), 5)
         combined_data = np.concatenate((before_shock[-past_data_length * forecast_horizon:], after_shock))
         rolling_mean = pd.DataFrame(combined_data).rolling(window=window, center=True).mean()
         combined_data_detrend = combined_data - rolling_mean.T.values[0]
