@@ -1816,25 +1816,36 @@ def set_simulation_sensitivity_parameters(n_runs: int = 100):
     model_complexities = ['deterministic_' + str(item) for item in model_complexity_list]
 
     detrending_options = [
-        #'past_avg',
+        'past_avg',
         'detrending_linear_past_2',
-        #'detrending_linear_future',
-        #'detrending_linear_center_2',
-        #'detrending_quadratic_past_2',
-        #'detrending_ma_past_2_w_5'
+        'detrending_linear_future',
+        'detrending_linear_center_2',
+        'detrending_quadratic_past_2',
+        'detrending_ma_past_2_w_5'
         ]
-
-    # simulation_parameters for Zahoransky experiment
+    # simulation_parameters for Zahoransky experiment (short)
     simulation_parameters = {
-        'picked_arrival_rate': [0.7, 1.0, 1.3],
-        'normal_arrival_rate':  [0.45, 0.5, 0.55], #[0.3, 0.35, 0.4, 0.45, 0.5, 0.55]
+        'picked_arrival_rate': [1.0],
+        'normal_arrival_rate':  [0.5], #[0.3, 0.35, 0.4, 0.45, 0.5, 0.55]
         'windowing': [30, 40, 50], #[25, 30, 35, 40, 45, 50, 55, 60]
         'process_model': ['zahoransky'],
         'process_complexity': ['zahoransky'],
         'detrending': detrending_options,
-        'tol_level': [0.05, 0.1, 0.25],
-        'forecast_horizon': [0.05, 0.1, 0.15]
+        'tol_level': [0.1],
+        'forecast_horizon': [0.05]
     }
+
+    # simulation_parameters for Zahoransky experiment
+    # simulation_parameters = {
+    #     'picked_arrival_rate': [0.7, 1.0, 1.3],
+    #     'normal_arrival_rate':  [0.45, 0.5, 0.55], #[0.3, 0.35, 0.4, 0.45, 0.5, 0.55]
+    #     'windowing': [30, 40, 50], #[25, 30, 35, 40, 45, 50, 55, 60]
+    #     'process_model': ['zahoransky'],
+    #     'process_complexity': ['zahoransky'],
+    #     'detrending': detrending_options,
+    #     'tol_level': [0.05, 0.1, 0.25],
+    #     'forecast_horizon': [0.05, 0.1, 0.15]
+    # }
 
     # simulation_parameters = {
     #     'picked_arrival_rate': [1.0],
