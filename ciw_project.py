@@ -1750,12 +1750,12 @@ def main(n_runs: int = 20):
     resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals',
                                                   process_model='zahoransky', #linear_1
                                                   process_complexity='zahoransky', #deterministic_2
-                                                  windowing=40,
-                                                  pick_arrival_rate=1.2,
-                                                  normal_arrival_rate=0.5,
-                                                  tol_level = 0.5,
-                                                  detrending = 'detrending_ma_past_2', #detrending_linear_past_3
-                                                  forecast_horizon = 0.05)
+                                                  windowing=50,
+                                                  pick_arrival_rate=1.0,
+                                                  normal_arrival_rate=0.50,
+                                                  tol_level = 0.25,
+                                                  detrending = 'detrending_linear_future', #detrending_linear_past_3
+                                                  forecast_horizon = 0.1)
     all_results = pd.DataFrame()
 
     # RUN SEVERAL EXPERIMENTS
