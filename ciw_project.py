@@ -1824,9 +1824,9 @@ def set_simulation_sensitivity_parameters(n_runs: int = 100):
 
     # simulation_parameters for Zahoransky experiment
     simulation_parameters = {
-        'picked_arrival_rate': [0.7, 1.0, 1.3, 1.5],
-        'normal_arrival_rate':  [0.45, 0.5, 0.55],
-        'windowing': [30, 35, 40, 45, 50], #[25, 30, 35, 40, 45, 50, 55, 60]
+        'picked_arrival_rate': [1.0, 1.3, 1.5, 1.7],
+        'normal_arrival_rate':  [0.45, 0.5],
+        'windowing': [20, 30, 40, 50, 60, 70],
         'process_model': ['zahoransky'],
         'process_complexity': ['zahoransky'],
         'detrending': detrending_options,
@@ -1864,7 +1864,6 @@ def set_simulation_sensitivity_parameters(n_runs: int = 100):
 
     all_arguments = []
     for i, specific_sim_setting in enumerate(simulation_parameter_combinations):
-
 
         picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecast_horizon = specific_sim_setting
         resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals',
