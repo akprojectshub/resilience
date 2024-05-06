@@ -1940,9 +1940,9 @@ def extend_results_with_scenario_info(results, resilience_scenario):
     results['windowing'] = resilience_scenario['windowing']
     results['process_model'] = resilience_scenario['process_model']
     results['process_complexity'] = resilience_scenario['process_complexity']
-    results['detrending'] = resilience_scenario['process_complexity']
-    results['tol_level'] = resilience_scenario['process_complexity']
-    results['forecust_horizon'] = resilience_scenario['process_complexity']
+    results['detrending'] = resilience_scenario['detrending']
+    results['tol_level'] = resilience_scenario['tol_level']
+    results['forecust_horizon'] = resilience_scenario['forecust_horizon']
     results['disruption_size_std'] = resilience_scenario['disruption_size_std']
 
     return results
