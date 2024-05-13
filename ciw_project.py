@@ -1368,8 +1368,8 @@ def experiment(resilience_scenario):
 
     # CALCULATE ESTIMATED RESILIENCE MEASURES
     resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
-    resilience_measures_estimated_nonpar = calc_resilience_measures_estimated_nonpar(time_series, resilience_scenario)
-    resilience_measures_actual = pd.concat([resilience_measures_actual,resilience_measures_estimated_nonpar])
+    #resilience_measures_estimated_nonpar = calc_resilience_measures_estimated_nonpar(time_series, resilience_scenario)
+    #resilience_measures_actual = pd.concat([resilience_measures_actual,resilience_measures_estimated_nonpar])
 
     if not resilience_measures_estimated.empty:
         combined_resilience_results = process_resilience_data(resilience_measures_actual, resilience_measures_estimated, resilience_scenario)
@@ -1719,8 +1719,8 @@ def resutls_aggregation(results, folder_name=None, remove_outliers=False, groupb
     output_CI_hits_df = calc_CI_hits(results, option='CI_hits', groupby=groupby)
     output_CI_hits_df_u = calc_CI_hits(results, option='CI_hits_u', groupby=groupby)
     output_CI_hits_df_l = calc_CI_hits(results, option='CI_hits_l', groupby=groupby)
-    output_CI_hits_df_u_nonpar = calc_CI_hits(results, option='CI_hits_u_nonpar', groupby=groupby)
-    output_CI_hits_df_l_nonpar = calc_CI_hits(results, option='CI_hits_l_nonpar', groupby=groupby)
+    #output_CI_hits_df_u_nonpar = calc_CI_hits(results, option='CI_hits_u_nonpar', groupby=groupby)
+    #output_CI_hits_df_l_nonpar = calc_CI_hits(results, option='CI_hits_l_nonpar', groupby=groupby)
 
     # MEASURE: Calculate point deviation
     #output_agg_point_deviation = calc_agg_point_deviation(results)
@@ -1737,8 +1737,8 @@ def resutls_aggregation(results, folder_name=None, remove_outliers=False, groupb
     combined_df = pd.concat([output_CI_hits_df,
                              output_CI_hits_df_u,
                              output_CI_hits_df_l,
-                             output_CI_hits_df_u_nonpar,
-                             output_CI_hits_df_l_nonpar,
+                             #output_CI_hits_df_u_nonpar,
+                             #output_CI_hits_df_l_nonpar,
                              #output_agg_point_deviation
                              #output_agg_MAPE
                              ], ignore_index=False)
