@@ -2016,7 +2016,7 @@ def run_multiprocessing_results_evaluation(folder_name, num_cores=None):
                'windowing',
                'process_model',
                'process_complexity']
-    focuses = ['experiment_id', 'disruption_size']
+    focuses = ['disruption_size_std', 'experiment_id']
     output_folder = folder_name
 
     for focus in focuses:
@@ -2066,8 +2066,8 @@ def process_groups(data, columns, focus, output_folder, num_cores=None):
 
 if __name__ == "__main__":
     start_time = time()
-    older_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240510_181047_1000_runs')
-    run_multiprocessing_results_evaluation(folder_name, num_cores=50)
+    folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240510_181047_1000_runs')
+    run_multiprocessing_results_evaluation(folder_name, num_cores=1)
 
     #main(n_runs=20)
 
