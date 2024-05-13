@@ -2067,7 +2067,7 @@ def process_groups(data, columns, focus, output_folder, num_cores=None):
 if __name__ == "__main__":
     start_time = time()
     folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240510_181047_1000_runs')
-    run_multiprocessing_results_evaluation(folder_name, num_cores=1)
+    run_multiprocessing_results_evaluation(folder_name, num_cores=50)
 
     #main(n_runs=20)
 
