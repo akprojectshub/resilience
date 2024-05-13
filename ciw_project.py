@@ -1747,15 +1747,39 @@ def resutls_aggregation(results, folder_name=None, remove_outliers=False, groupb
 
 
 def main(n_runs: int = 20):
-    resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals',
+    # option 1
+    # resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals', # case_active, disruption_in_arrivals
+    #                                               process_model='zahoransky', #linear_1
+    #                                               process_complexity='zahoransky', #deterministic_2
+    #                                               windowing=70,
+    #                                               pick_arrival_rate=1.5,
+    #                                               normal_arrival_rate=0.45,
+    #                                               tol_level = 0.3,
+    #                                               detrending = 'detrending_ma_past_2', #detrending_linear_past_3
+    #                                               forecast_horizon = 0.05)
+    # option 2
+    # resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals', # case_active, disruption_in_arrivals
+    #                                               process_model='zahoransky', #linear_1
+    #                                               process_complexity='zahoransky', #deterministic_2
+    #                                               windowing=70,
+    #                                               pick_arrival_rate=1.3,
+    #                                               normal_arrival_rate=0.45,
+    #                                               tol_level = 0.1,
+    #                                               detrending = 'detrending_linear_past_2', #detrending_linear_past_3
+    #                                               forecast_horizon = 0.1)
+
+    # option 3
+    resilience_scenario = set_resilience_scenario(disruption_type='disruption_in_arrivals', # case_active, disruption_in_arrivals
                                                   process_model='zahoransky', #linear_1
                                                   process_complexity='zahoransky', #deterministic_2
-                                                  windowing=50,
-                                                  pick_arrival_rate=1.0,
-                                                  normal_arrival_rate=0.50,
-                                                  tol_level = 0.25,
-                                                  detrending = 'detrending_linear_future', #detrending_linear_past_3
+                                                  windowing=70,
+                                                  pick_arrival_rate=1.5,
+                                                  normal_arrival_rate=0.45,
+                                                  tol_level = 0.1,
+                                                  detrending = 'detrending_linear_past_2', #detrending_linear_past_3
                                                   forecast_horizon = 0.1)
+
+
     all_results = pd.DataFrame()
 
     # RUN SEVERAL EXPERIMENTS
