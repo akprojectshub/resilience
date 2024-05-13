@@ -2010,7 +2010,11 @@ def format_time(seconds):
 
 def run_multiprocessing_results_evaluation(folder_name, num_cores=None):
     all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
-    columns = ['disruption_size', 'picked_arrival_rate', 'normal_arrival_rate', 'windowing', 'process_model',
+    columns = ['disruption_size',
+               'picked_arrival_rate',
+               'normal_arrival_rate',
+               'windowing',
+               'process_model',
                'process_complexity']
     focuses = ['experiment_id', 'disruption_size']
     output_folder = folder_name
@@ -2062,12 +2066,12 @@ def process_groups(data, columns, focus, output_folder, num_cores=None):
 
 if __name__ == "__main__":
     start_time = time()
-    #folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240430_evaluation_test_v1')
-    #run_multiprocessing_results_evaluation(folder_name, num_cores=50)
+    older_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240510_181047_1000_runs')
+    run_multiprocessing_results_evaluation(folder_name, num_cores=50)
 
     #main(n_runs=20)
 
-    run_sensitivity_simulation(num_cores=50, n_runs=50)
+    #run_sensitivity_simulation(num_cores=50, n_runs=50)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
