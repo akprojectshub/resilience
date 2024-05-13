@@ -2027,7 +2027,7 @@ def run_multiprocessing_results_evaluation(folder_name, num_cores=None):
     return None
 
 def process_group(group_name, data, focus):
-    disruption_size_std, picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity = group_name
+    disruption_size_std, picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, forecast_horizon, tol_level  = group_name
     output = resutls_aggregation(data, groupby=focus)
     output.reset_index(inplace=True)
     output['disruption_size_std'] = disruption_size_std
@@ -2036,6 +2036,8 @@ def process_group(group_name, data, focus):
     output['windowing'] = windowing
     output['process_model'] = process_model
     output['process_complexity'] = process_complexity
+    output['forecast_horizon'] = forecast_horizon
+    output['tol_level'] = tol_level
     print(f"Group completed: {group_name}")
     return output
 
