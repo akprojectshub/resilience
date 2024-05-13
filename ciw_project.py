@@ -2010,8 +2010,7 @@ def format_time(seconds):
 
 def run_multiprocessing_results_evaluation(folder_name, num_cores=None):
     all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
-    columns = ['disruption_size',
-               'picked_arrival_rate',
+    columns = ['picked_arrival_rate',
                'normal_arrival_rate',
                'windowing',
                'process_model',
@@ -2025,10 +2024,10 @@ def run_multiprocessing_results_evaluation(folder_name, num_cores=None):
     return None
 
 def process_group(group_name, data, focus):
-    disruption_size, picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity = group_name
+    picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity = group_name
     output = resutls_aggregation(data, groupby=focus)
     output.reset_index(inplace=True)
-    output['disruption_size'] = disruption_size
+    #output['disruption_size_std'] = disruption_size_std
     output['picked_arrival_rate'] = picked_arrival_rate
     output['normal_arrival_rate'] = normal_arrival_rate
     output['windowing'] = windowing
