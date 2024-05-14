@@ -2046,8 +2046,13 @@ def run_multiprocessing_results_evaluation(folder_name, num_cores=None):
     return None
 
 def process_group(group_name, data, focus):
-    picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecast_horizon = group_name
-    output = resutls_aggregation(data, groupby=focus)
+
+    if focus == 'disurption_size_std':
+        picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecast_horizon, size_std = group_name
+    else:
+        picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecast_horizon = group_name
+
+    output = resutls_aggregation(data)
     output.reset_index(inplace=True)
     output['picked_arrival_rate'] = picked_arrival_rate
     output['normal_arrival_rate'] = normal_arrival_rate
@@ -2057,6 +2062,9 @@ def process_group(group_name, data, focus):
     output['detrending'] = detrending
     output['tol_level'] = tol_level
     output['forecast_horizon'] = forecast_horizon
+    if focus == 'disurption_size_std':
+        output['disruption_size_std'] = size_std
+
     print(f"Group completed: {group_name}")
     return output
 
@@ -2066,6 +2074,10 @@ def process_group_wrapper(args, focus):
 
 
 def process_groups(data, columns, focus, output_folder, num_cores=None):
+
+    if focus == 'disruption_size_std':
+       columns += [focus]
+
     all_results_grouped = data.groupby(columns)
     all_output = pd.DataFrame()
 
