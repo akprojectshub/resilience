@@ -704,7 +704,7 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
                            'disruption_size': None,
                            'forecast_horizon': forecast_horizon,
                            'kpi': "case_lead_time",
-                           'plot': False,
+                           'plot': True,
                            'detrending': detrending
                            }
 
@@ -1776,7 +1776,7 @@ def main(n_runs: int = 20):
                                                   windowing=70,
                                                   pick_arrival_rate=1.5,
                                                   normal_arrival_rate=0.45,
-                                                  tol_level = 0.1,
+                                                  tol_level = 0.3,
                                                   detrending = 'detrending_linear_past_2', #detrending_linear_past_3
                                                   forecast_horizon = 0.1)
 
@@ -1829,46 +1829,25 @@ def set_simulation_sensitivity_parameters(n_runs: int = 100):
     detrending_options = [
         #'past_avg',
         'detrending_linear_past_2',
-        'detrending_linear_future',
+        #'detrending_linear_future',
         #'detrending_linear_center_2',
         #'detrending_quadratic_past_2',
-        'detrending_ma_past_2',
+        #'detrending_ma_past_2',
 
     ]
-    # simulation_parameters for Zahoransky experiment (short)
-    # simulation_parameters = {
-    #     'picked_arrival_rate': [1.0],
-    #     'normal_arrival_rate':  [0.5], #[0.3, 0.35, 0.4, 0.45, 0.5, 0.55]
-    #     'windowing': [40], #[25, 30, 35, 40, 45, 50, 55, 60]
-    #     'process_model': ['zahoransky'],
-    #     'process_complexity': ['zahoransky'],
-    #     'detrending': detrending_options,
-    #     'tol_level': [0.1],
-    #     'forecast_horizon': [0.05]
-    # }
 
     # simulation_parameters for Zahoransky experiment
     simulation_parameters = {
-        'picked_arrival_rate': [1.0, 1.3, 1.5, 1.7],
-        'normal_arrival_rate':  [0.45, 0.5],
-        'windowing': [20, 30, 40, 50, 60, 70],
+        'picked_arrival_rate': [0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8],
+        'normal_arrival_rate':  [0.45],
+        'windowing': [70],
         'process_model': ['zahoransky'],
         'process_complexity': ['zahoransky'],
         'detrending': detrending_options,
-        'tol_level': [0.1, 0.2, 0.3, 0.4, 0.5],
-        'forecast_horizon': [0.05, 0.1, 0.15]
+        'tol_level': [0.3],
+        'forecast_horizon': [0.1]
     }
 
-    # simulation_parameters = {
-    #     'picked_arrival_rate': [1.0],
-    #     'normal_arrival_rate':  [0.5],
-    #     'windowing': [30], #[25, 30, 35, 40, 45, 50, 55, 60],
-    #     'process_model': model_options,
-    #     'process_complexity': model_complexities,
-    #     'detrending': detrending_options,
-    #     'tol_level': [0.1, 0.5, 1.0, 1.5, 2.0],
-    #     'forecast_horizon': [0.05, 0.1, 0.15, 0.2, 0.25, 0.3]
-    # }
     simulation_parameter_combinations = list(product(
         simulation_parameters['picked_arrival_rate'],
         simulation_parameters['normal_arrival_rate'],
@@ -1879,13 +1858,6 @@ def set_simulation_sensitivity_parameters(n_runs: int = 100):
         simulation_parameters['tol_level'],
         simulation_parameters['forecast_horizon'],
     ))
-
-    # remove combination of complexity zahoransky with model option not zahoransky
-    #simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations if not (item[3] == 'zahoransky' and item[4] != 'zahoransky')]
-    # Remove combination where normal arrival rate > processing time
-    #simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations_keep if item[1] <= float(item[4].split('_')[-1])]
-    # Remove combination where picked arrival rate <= normal arrival rate.
-    #simulation_parameter_combinations_keep = [item for item in simulation_parameter_combinations_keep if item[0] > item[1]]
 
     all_arguments = []
     for i, specific_sim_setting in enumerate(simulation_parameter_combinations):
@@ -2037,11 +2009,15 @@ def run_multiprocessing_results_evaluation(folder_name, num_cores=None):
                'detrending',
                'tol_level',
                'forecast_horizon']
-    focuses = ['disruption_size_std', 'experiment_id']
+    focuses = ['experiment_id', 'disruption_size_std']
     output_folder = folder_name
 
     for focus in focuses:
-        process_groups(all_results, columns, focus, output_folder, num_cores)
+        if focus == 'disruption_size_std':
+            columns_adj = columns + [focus]
+        else:
+            columns_adj = columns
+        process_groups(all_results, columns_adj, focus, output_folder, num_cores)
 
     return None
 
@@ -2075,9 +2051,6 @@ def process_group_wrapper(args, focus):
 
 def process_groups(data, columns, focus, output_folder, num_cores=None):
 
-    if focus == 'disruption_size_std':
-       columns += [focus]
-
     all_results_grouped = data.groupby(columns)
     all_output = pd.DataFrame()
 
@@ -2101,14 +2074,14 @@ def process_groups(data, columns, focus, output_folder, num_cores=None):
 
 if __name__ == "__main__":
     start_time = time()
-    folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240510_181047_1000_runs')
+    #folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240510_181047_1000_runs')
     #all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
     #plot_estimations_as_hist(all_results, folder_name, plot=True, save=True)
-    run_multiprocessing_results_evaluation(folder_name, num_cores=50)
+    #run_multiprocessing_results_evaluation(folder_name, num_cores=1)
 
     #main(n_runs=20)
 
-    #run_sensitivity_simulation(num_cores=50, n_runs=50)
+    run_sensitivity_simulation(num_cores=50, n_runs=1000)
     end_time = time()
     elapsed_time = end_time - start_time
     formatted_time = format_time(elapsed_time)
