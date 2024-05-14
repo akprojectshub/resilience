@@ -1136,7 +1136,7 @@ def set_disruption_magnitude_new(time_series, resilience_scenario):
 
     avg_before_disruption = data_before_disruption[disruption_feature].mean()
     std_before_disruption = data_before_disruption[disruption_feature].std()
-    deviation = (max_deviation_value - avg_before_disruption)
+    deviation = max(max_deviation_value - avg_before_disruption, 0)
     resilience_scenario['disruption_size'] = round(deviation, 1)
     deviation_in_std = deviation / std_before_disruption
     resilience_scenario['disruption_size_std'] = round(deviation_in_std, 1)
@@ -1414,7 +1414,8 @@ def calc_CI_hits(results, option: str = 'CI_hits', groupby: str = 'experiment_id
             output[measure].append(is_within_range)
 
     output_df = pd.DataFrame(output)
-    output_df_report = round(output_df.sum() / len(output_df) * 100, 2)
+    output_df_report = round(output_df.sum() / len(output_df), 4)
+    output_df_report['sample_size'] = len(output_df)
     output_df = pd.DataFrame(output_df_report).T
     output_df.index = [option]
 
@@ -1838,7 +1839,8 @@ def set_simulation_sensitivity_parameters(n_runs: int = 100):
 
     # simulation_parameters for Zahoransky experiment
     simulation_parameters = {
-        'picked_arrival_rate': [0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8],
+        #'picked_arrival_rate': [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8],
+        'picked_arrival_rate': [1.5],
         'normal_arrival_rate':  [0.45],
         'windowing': [70],
         'process_model': ['zahoransky'],
@@ -1906,7 +1908,12 @@ def run_sensitivity_results_aggregation(all_results, groupby, sensitivity_par = 
     all_results_grouped = all_results.groupby(sensitivity_par)
     all_output = pd.DataFrame()
     for group_name, data in all_results_grouped:
-        picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecast_horizon = group_name
+        if groupby == 'experiment_id':
+            picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecast_horizon = group_name
+        elif groupby == 'disruption_size_std':
+            picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecast_horizon, disruption_std = group_name
+
+
         output = resutls_aggregation(data, groupby=groupby)
         output.reset_index(inplace=True)
         output['picked_arrival_rate'] = picked_arrival_rate
@@ -1917,6 +1924,9 @@ def run_sensitivity_results_aggregation(all_results, groupby, sensitivity_par = 
         output['detrending'] = detrending
         output['tol_level'] = tol_level
         output['forecast_horizon'] = forecast_horizon
+        if groupby == 'disruption_size_std':
+            output['disruption_size_std'] = size_std
+
         all_output = pd.concat([all_output, output])
 
     all_output.to_csv(f"{folder_name}/results_aggregated_{groupby}.csv", index=True)
@@ -1944,8 +1954,8 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
 
     groupby_options = ['experiment_id', 'disruption_size_std']
     for groupby in groupby_options:
-        run_sensitivity_results_aggregation(all_results, groupby, sensitivity_par)
-
+        #run_sensitivity_results_aggregation(all_results, groupby, sensitivity_par)
+        run_multiprocessing_results_evaluation(all_results, sensitivity_par=sensitivity_par, num_cores=num_cores)
 
 def extend_results_with_scenario_info(results, resilience_scenario):
     results['disruption_type'] = resilience_scenario['disruption_type']
@@ -1999,25 +2009,28 @@ def format_time(seconds):
     return f"{hours} hours, {minutes} minutes, and {seconds} seconds"
 
 
-def run_multiprocessing_results_evaluation(folder_name, num_cores=None):
-    all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
-    columns = ['picked_arrival_rate',
-               'normal_arrival_rate',
-               'windowing',
-               'process_model',
-               'process_complexity',
-               'detrending',
-               'tol_level',
-               'forecast_horizon']
+def run_multiprocessing_results_evaluation(all_results, sensitivity_par=None, num_cores=None):
+    folder_name = create_output_folder()
+    all_results.to_csv(f"{folder_name}/results.csv")
+
+    if sensitivity_par is None:
+        sensitivity_par = ['picked_arrival_rate',
+                   'normal_arrival_rate',
+                   'windowing',
+                   'process_model',
+                   'process_complexity',
+                   'detrending',
+                   'tol_level',
+                   'forecast_horizon']
+
     focuses = ['experiment_id', 'disruption_size_std']
-    output_folder = folder_name
 
     for focus in focuses:
         if focus == 'disruption_size_std':
-            columns_adj = columns + [focus]
+            sensitivity_par_adj = sensitivity_par + [focus]
         else:
-            columns_adj = columns
-        process_groups(all_results, columns_adj, focus, output_folder, num_cores)
+            sensitivity_par_adj = sensitivity_par
+        process_groups(all_results, sensitivity_par_adj, focus, folder_name, num_cores)
 
     return None
 
@@ -2058,7 +2071,7 @@ def process_groups(data, columns, focus, output_folder, num_cores=None):
     progress_bar = tqdm(total=total_groups, desc='Processing groups')
 
     if num_cores is None:
-        num_cores = cpu_count()
+        num_cores = cpu_count()-2
 
     with Pool(num_cores) as pool:
         func_partial = partial(process_group_wrapper, focus=focus)
