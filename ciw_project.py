@@ -2047,7 +2047,7 @@ def run_multiprocessing_results_evaluation(folder_name, num_cores=None):
 
 def process_group(group_name, data, focus):
 
-    if focus == 'disurption_size_std':
+    if focus == 'disruption_size_std':
         picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecast_horizon, size_std = group_name
     else:
         picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecast_horizon = group_name
@@ -2101,7 +2101,7 @@ def process_groups(data, columns, focus, output_folder, num_cores=None):
 
 if __name__ == "__main__":
     start_time = time()
-    #folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240510_181047_1000_runs')
+    folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240510_181047_1000_runs')
     #all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
     #plot_estimations_as_hist(all_results, folder_name, plot=True, save=True)
     run_multiprocessing_results_evaluation(folder_name, num_cores=50)
