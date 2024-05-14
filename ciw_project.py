@@ -2062,7 +2062,7 @@ def process_group(group_name, data, focus):
     output['detrending'] = detrending
     output['tol_level'] = tol_level
     output['forecast_horizon'] = forecast_horizon
-    if focus == 'disurption_size_std':
+    if focus == 'disruption_size_std':
         output['disruption_size_std'] = size_std
 
     print(f"Group completed: {group_name}")
