@@ -1270,7 +1270,8 @@ def plot_estimations_as_hist(all_results, folder_name, plot: bool=False, save: b
     for col in plot_cols:
         plt.figure(figsize=(8, 6))
         for estimate_type, data in grouped_list.iterrows():
-            plt.hist(data[col], alpha=0.5, label=estimate_type)
+            if estimate_type in ['as_is', 'upper', 'lower']:
+                plt.hist(data[col], bins=40, alpha=0.5, label=estimate_type)
         plt.xlabel(col)
         plt.ylabel('Frequency')
         plt.title(f'Histogram of Average {col} by Estimate Type')
@@ -1915,6 +1916,41 @@ def create_output_folder():
 
     return folder_name
 
+
+def run_sensitivity_results_aggregation(all_results, groupby, sensitivity_par = None):
+
+    if sensitivity_par is not None:
+        sensitivity_par = ['picked_arrival_rate',
+                           'normal_arrival_rate',
+                           'windowing',
+                           'process_model',
+                           'process_complexity',
+                           'detrending',
+                           'tol_level',
+                           'forecast_horizon']
+
+    folder_name = create_output_folder()
+    all_results.to_csv(f"{folder_name}/results.csv")
+    all_results_grouped = all_results.groupby(sensitivity_par)
+    all_output = pd.DataFrame()
+    for group_name, data in all_results_grouped:
+        picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecast_horizon = group_name
+        output = resutls_aggregation(data, groupby=groupby)
+        output.reset_index(inplace=True)
+        output['picked_arrival_rate'] = picked_arrival_rate
+        output['normal_arrival_rate'] = normal_arrival_rate
+        output['windowing'] = windowing
+        output['process_model'] = process_model
+        output['process_complexity'] = process_complexity
+        output['detrending'] = detrending
+        output['tol_level'] = tol_level
+        output['forecast_horizon'] = forecast_horizon
+        all_output = pd.concat([all_output, output])
+
+    all_output.to_csv(f"{folder_name}/results_aggregated_{groupby}.csv", index=True)
+
+    return None
+
 def run_sensitivity_simulation(num_cores=None, n_runs=100):
 
     all_results = pd.DataFrame()
@@ -1934,26 +1970,9 @@ def run_sensitivity_simulation(num_cores=None, n_runs=100):
                 results['experiment_id'] = len(all_results) / len(results) + 1
                 all_results = pd.concat([all_results, results], ignore_index=True)
 
-
-    folder_name = create_output_folder()
-    all_results.to_csv(f"{folder_name}/results.csv")
-    all_results_grouped = all_results.groupby(sensitivity_par)
-    all_output = pd.DataFrame()
-    for group_name, data in all_results_grouped:
-        picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecast_horizon = group_name
-        output = resutls_aggregation(data)
-        output.reset_index(inplace=True)
-        output['picked_arrival_rate'] = picked_arrival_rate
-        output['normal_arrival_rate'] = normal_arrival_rate
-        output['windowing'] = windowing
-        output['process_model'] = process_model
-        output['process_complexity'] = process_complexity
-        output['detrending'] = detrending
-        output['tol_level'] = tol_level
-        output['forecast_horizon'] = forecast_horizon
-        all_output = pd.concat([all_output, output])
-
-    all_output.to_csv(f"{folder_name}/results_aggregated.csv", index=True)
+    groupby_options = ['experiment_id', 'disruption_size_std']
+    for groupby in groupby_options:
+        run_sensitivity_results_aggregation(all_results, groupby, sensitivity_par)
 
 
 def extend_results_with_scenario_info(results, resilience_scenario):
@@ -2010,14 +2029,14 @@ def format_time(seconds):
 
 def run_multiprocessing_results_evaluation(folder_name, num_cores=None):
     all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
-    columns = ['disruption_size_std',
-               'picked_arrival_rate',
+    columns = ['picked_arrival_rate',
                'normal_arrival_rate',
                'windowing',
                'process_model',
                'process_complexity',
-               'forecast_horizon',
-               'tol_level']
+               'detrending',
+               'tol_level',
+               'forecast_horizon']
     focuses = ['disruption_size_std', 'experiment_id']
     output_folder = folder_name
 
@@ -2027,17 +2046,17 @@ def run_multiprocessing_results_evaluation(folder_name, num_cores=None):
     return None
 
 def process_group(group_name, data, focus):
-    disruption_size_std, picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, forecast_horizon, tol_level  = group_name
+    picked_arrival_rate, normal_arrival_rate, windowing, process_model, process_complexity, detrending, tol_level, forecast_horizon = group_name
     output = resutls_aggregation(data, groupby=focus)
     output.reset_index(inplace=True)
-    output['disruption_size_std'] = disruption_size_std
     output['picked_arrival_rate'] = picked_arrival_rate
     output['normal_arrival_rate'] = normal_arrival_rate
     output['windowing'] = windowing
     output['process_model'] = process_model
     output['process_complexity'] = process_complexity
-    output['forecast_horizon'] = forecast_horizon
+    output['detrending'] = detrending
     output['tol_level'] = tol_level
+    output['forecast_horizon'] = forecast_horizon
     print(f"Group completed: {group_name}")
     return output
 
@@ -2070,10 +2089,10 @@ def process_groups(data, columns, focus, output_folder, num_cores=None):
 
 if __name__ == "__main__":
     start_time = time()
-    folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240510_181047_1000_runs')
+    #folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240510_181047_1000_runs')
     #all_results = pd.read_csv(os.path.join(folder_name, 'results.csv'))
     #plot_estimations_as_hist(all_results, folder_name, plot=True, save=True)
-    run_multiprocessing_results_evaluation(folder_name, num_cores=1)
+    run_multiprocessing_results_evaluation(folder_name, num_cores=50)
 
     #main(n_runs=20)
 
