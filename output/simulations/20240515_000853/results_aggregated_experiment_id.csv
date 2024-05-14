@@ -1,0 +1,10 @@
+,index,time_to_impact,recovery_time,maximum_impact,cum_loss,sample_size,filtering,picked_arrival_rate,normal_arrival_rate,windowing,process_model,process_complexity,detrending,tol_level,forecast_horizon
+0,CI_hits,0.798,0.9,0.829,0.762,1000.0,False,1.6,0.45,70,zahoransky,zahoransky,detrending_linear_past_2,0.3,0.1
+1,CI_hits_u,0.801,0.941,0.874,0.782,1000.0,False,1.6,0.45,70,zahoransky,zahoransky,detrending_linear_past_2,0.3,0.1
+2,CI_hits_l,0.997,0.959,0.955,0.98,1000.0,False,1.6,0.45,70,zahoransky,zahoransky,detrending_linear_past_2,0.3,0.1
+0,CI_hits,0.699,0.901,0.818,0.742,1000.0,False,1.7,0.45,70,zahoransky,zahoransky,detrending_linear_past_2,0.3,0.1
+1,CI_hits_u,0.7,0.939,0.872,0.775,1000.0,False,1.7,0.45,70,zahoransky,zahoransky,detrending_linear_past_2,0.3,0.1
+2,CI_hits_l,0.999,0.962,0.946,0.967,1000.0,False,1.7,0.45,70,zahoransky,zahoransky,detrending_linear_past_2,0.3,0.1
+0,CI_hits,0.645,0.897,0.878,0.752,1000.0,False,1.8,0.45,70,zahoransky,zahoransky,detrending_linear_past_2,0.3,0.1
+1,CI_hits_u,0.645,0.924,0.912,0.768,1000.0,False,1.8,0.45,70,zahoransky,zahoransky,detrending_linear_past_2,0.3,0.1
+2,CI_hits_l,1.0,0.973,0.966,0.984,1000.0,False,1.8,0.45,70,zahoransky,zahoransky,detrending_linear_past_2,0.3,0.1
