@@ -494,7 +494,16 @@ def calc_resilience_measures_actual_from_normalized_response(response_normalized
     return result_df
 
 
-def calc_resilience_measures_actual(time_series, resilience_scenario):
+def calc_resilience_measures_actual(event_log_df, system_state, resilience_scenario):
+
+    # CREATE TIME SERIES THAT RECORD SYSTEM-LEVEL PROCESS BEHAVIOR
+    time_series = create_time_series(event_log_df, system_state, resilience_scenario['windowing'])
+    time_series = time_series_clean_up(time_series, option='interpolation_linear')
+
+    # ESTIMATE DISRUPTION MAGNITUDE
+    #resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
+    resilience_scenario = set_disruption_magnitude_new(time_series, resilience_scenario)
+
 
     # Split data based on the shock moment
     ts_before_shock, ts_after_shock = split_data_by_shock_moment(time_series, resilience_scenario)
@@ -704,7 +713,7 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
                            'disruption_size': None,
                            'forecast_horizon': forecast_horizon,
                            'kpi': "case_lead_time",
-                           'plot': True,
+                           'plot': False,
                            'detrending': detrending
                            }
 
@@ -731,6 +740,7 @@ def set_resilience_scenario(disruption_type: str = 'no_disruption',
     resilience_scenario['disruption_moment'] = shock_index
 
     return resilience_scenario
+
 
 
 def estimate_tobe_and_asis_disruption(time_series, feature, resilience_scenario, rate):
@@ -807,7 +817,7 @@ def warm_up_and_cool_down_detection(data, q_level):
 
 
 
-def model_diagnostics(model_fitted, trend, percentile, model_id):
+def model_diagnostics(model_fitted, trend, percentile, model_id, window_length):
     output = {}
     # General info
     # TODO: make sure we use all relevant information from the model_fitted object
@@ -827,7 +837,7 @@ def model_diagnostics(model_fitted, trend, percentile, model_id):
     #output[Diagnostics.kpi.value] = log_object.kpi
     # Model setting info
     output[Diagnostics.observations.value] = model_fitted.nobs
-    #output[Diagnostics.window.value] = log_object.step_freq
+    output[Diagnostics.window.value] = window_length
     output[Diagnostics.wucd.value] = percentile
     output[Diagnostics.trend.value] = trend
     output[Diagnostics.model_order.value] = model_fitted.k_ar
@@ -923,6 +933,9 @@ def resilience_analysis_standard(resilience_scenario,
     data_before_disruption = get_opt_model_data_before(all_diagnostics, all_models)
     data_after_disruption = get_opt_model_data_after(all_diagnostics, all_models)
 
+    response_horizon = define_response_horizon(data_before_disruption, data_after_disruption, resilience_scenario)
+    resilience_scenario['forecast_horizon_int'] = response_horizon
+
     opt_irf, ir_analysis_successful = get_irf_analysis(opt_model, resilience_scenario['forecast_horizon_int'])
 
     if ir_analysis_successful:
@@ -981,39 +994,51 @@ def resilience_analysis_standard(resilience_scenario,
     return report
 
 
-def fit_VAR_models(time_series, resilience_scenario):
+def fit_VAR_models(event_log_df, system_state, resilience_scenario):
+
     # Define the shock moment
     shock_index = resilience_scenario['disruption_moment']
 
-    # Define data before and after the disruption
-    data_before_disruption = time_series.loc[:shock_index-1]
-    data_after_disruption = time_series.loc[shock_index:]
-
     # Apply our approach to find optimal VAR model
+    window_sizes = [30, 40, 50, 60, 70, 80]
+
     percentiles = [0.0, 0.01, 0.05, 0.1, 0.15, 0.2]
-    #percentiles = [0.0]
     trends = ['n', 'c', 'ct']
     only_base_feature = False
     feature_names = ['case_arrivals', 'case_active', 'case_lead_time']
-    #feature_names = ['case_arrivals', 'case_lead_time']
     all_diagnostics = pd.DataFrame()
     all_models = []
     model_id = 1
 
     all_feature_combinations = generate_feature_combinations(feature_names, must_features=[resilience_scenario['disruption_type']], only_base=only_base_feature)
-    for percentile in percentiles:
-        data = warm_up_and_cool_down_detection(data_before_disruption, percentile)
-        for feature_combinations in all_feature_combinations:
-            data_selected = data[feature_combinations]
-            for trend in trends:
-                try:
-                    model_fitted = VAR(data_selected).fit(ic='aic', verbose=False, trend=trend)
-                    model_id += 1
-                    all_models.append([model_id, model_fitted, data_before_disruption, data_after_disruption])
-                    diagnostics = model_diagnostics(model_fitted, trend, percentile, model_id)
-                    all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
-                except:
-                    continue
+
+    for window_length in window_sizes:
+
+        # CREATE TIME SERIES THAT RECORD SYSTEM-LEVEL PROCESS BEHAVIOR
+        time_series = create_time_series(event_log_df, system_state, window_length)
+        time_series = time_series_clean_up(time_series, option='interpolation_linear')
+
+        resilience_scenario = set_disruption_magnitude_new(time_series, resilience_scenario)
+        # Define data before and after the disruption
+        data_before_disruption = time_series.loc[:shock_index - 1]
+        data_after_disruption = time_series.loc[shock_index:]
+
+        resilience_scenario['tol_deviation'] = define_tolerated_kpi_deviation(data_before_disruption, resilience_scenario)
+
+
+        for percentile in percentiles:
+            data = warm_up_and_cool_down_detection(data_before_disruption, percentile)
+            for feature_combinations in all_feature_combinations:
+                data_selected = data[feature_combinations]
+                for trend in trends:
+                    try:
+                        model_fitted = VAR(data_selected).fit(ic='aic', verbose=False, trend=trend)
+                        model_id += 1
+                        all_models.append([model_id, model_fitted, data_before_disruption, data_after_disruption])
+                        diagnostics = model_diagnostics(model_fitted, trend, percentile, model_id, window_length)
+                        all_diagnostics = pd.concat([all_diagnostics, diagnostics], ignore_index=True)
+                    except:
+                        continue
 
     return all_models, all_diagnostics
 
@@ -1108,9 +1133,9 @@ def calc_resilience_measures_estimated_nonpar(time_series, resilience_scenario):
     return result_df
 
 
-def calc_resilience_measures_estimated(time_series, resilience_scenario):
+def calc_resilience_measures_estimated(event_log_df, system_state, resilience_scenario):
 
-    all_models, all_diagnostics = fit_VAR_models(time_series, resilience_scenario)
+    all_models, all_diagnostics = fit_VAR_models(event_log_df, system_state, resilience_scenario)
 
     all_diagnostics, adequate_model_found = model_adequacy_check(all_diagnostics)
 
@@ -1119,10 +1144,11 @@ def calc_resilience_measures_estimated(time_series, resilience_scenario):
     if adequate_model_found:
         # Optimal model selection based on the AIC
         all_diagnostics = optimal_model_selection(all_diagnostics)
+        window_length = all_diagnostics[all_diagnostics['optimal'] == 'yes']['window'].values[0]
         # Default Impulse-Response Analysis
         irf_results = resilience_analysis_standard(resilience_scenario, all_diagnostics, all_models)
 
-    return irf_results
+    return irf_results, window_length
 
 
 def set_disruption_magnitude_new(time_series, resilience_scenario):
@@ -1351,32 +1377,22 @@ def experiment(resilience_scenario):
     recs_all, system_state = simulate_network(network, resilience_scenario['arrivals']['max_sample_date'])
     # EXTRACT EVENT LOG FROM SIMULATED BEHAVIOR
     event_log_df = create_event_log(recs_all)
-    # CREATE TIME SERIES THAT RECORD SYSTEM-LEVEL PROCESS BEHAVIOR
-    time_series = create_time_series(event_log_df, system_state, resilience_scenario['windowing'])
-    time_series = time_series_clean_up(time_series, option='interpolation_linear')
 
     # PRINT TIME SERIES
-    if resilience_scenario['plot']:
-        plot_time_series(time_series, resilience_scenario)
-
-
-    # CALCULATE ACTUAL RESILIENCE MEASURES
-    resilience_measures_actual, resilience_scenario = calc_resilience_measures_actual(time_series, resilience_scenario)
-
-    # ESTIMATE DISRUPTION MAGNITUDE
-    #resilience_scenario = set_disruption_magnitude(time_series, resilience_scenario)
-    resilience_scenario = set_disruption_magnitude_new(time_series, resilience_scenario)
+    #if resilience_scenario['plot']:
+    #    plot_time_series(time_series, resilience_scenario)
 
     # CALCULATE ESTIMATED RESILIENCE MEASURES
-    resilience_measures_estimated = calc_resilience_measures_estimated(time_series, resilience_scenario)
-    #resilience_measures_estimated_nonpar = calc_resilience_measures_estimated_nonpar(time_series, resilience_scenario)
-    #resilience_measures_actual = pd.concat([resilience_measures_actual,resilience_measures_estimated_nonpar])
+    resilience_measures_estimated, window_length = calc_resilience_measures_estimated(event_log_df, system_state, resilience_scenario)
+    resilience_scenario = update_window_size_in_resilience_scenario(resilience_scenario, window_length)
+
+    # CALCULATE ACTUAL RESILIENCE MEASURES
+    resilience_measures_actual, resilience_scenario = calc_resilience_measures_actual(event_log_df, system_state, resilience_scenario)
 
     if not resilience_measures_estimated.empty:
         combined_resilience_results = process_resilience_data(resilience_measures_actual, resilience_measures_estimated, resilience_scenario)
         return combined_resilience_results
     else:
-        #print(f"No adequate model found!")
         return None
 
 
@@ -1839,8 +1855,8 @@ def set_simulation_sensitivity_parameters(n_runs: int = 100):
 
     # simulation_parameters for Zahoransky experiment
     simulation_parameters = {
-        #'picked_arrival_rate': [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8],
-        'picked_arrival_rate': [1.5],
+        'picked_arrival_rate': [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8],
+        #'picked_arrival_rate': [1.5],
         'normal_arrival_rate':  [0.45],
         'windowing': [70],
         'process_model': ['zahoransky'],
@@ -2085,6 +2101,16 @@ def process_groups(data, columns, focus, output_folder, num_cores=None):
     return output_filename
 
 
+def update_window_size_in_resilience_scenario(resilience_scenario, new_window_size):
+    resilience_scenario['windowing'] = new_window_size
+    resilience_scenario['arrivals']['endpoints'][1] = resilience_scenario['arrivals']['endpoints'][0] + resilience_scenario['windowing']
+    shock_index = int(resilience_scenario['arrivals']['endpoints'][0] // resilience_scenario['windowing'] + 1)
+    resilience_scenario['disruption_moment'] = shock_index
+
+    return resilience_scenario
+
+
+
 if __name__ == "__main__":
     start_time = time()
     #folder_name = os.path.join(os.getcwd(), 'output', 'simulations', '20240510_181047_1000_runs')
@@ -2092,7 +2118,7 @@ if __name__ == "__main__":
     #plot_estimations_as_hist(all_results, folder_name, plot=True, save=True)
     #run_multiprocessing_results_evaluation(folder_name, num_cores=1)
 
-    #main(n_runs=20)
+    #main(n_runs=1)
 
     run_sensitivity_simulation(num_cores=50, n_runs=1000)
     end_time = time()
